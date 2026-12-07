@@ -3,15 +3,20 @@
 iPhone app that shows a **live feed from a Wi-Fi pen camera** and sends frames
 to the **Claude API** to read/understand what the camera sees. Built in SwiftUI.
 
-## Two modes
+## Three tabs
 
 1. **Live** — the pen's live video full-screen with an on-screen **Capture**
-   button. Tap it → the current frame goes to Claude → Claude's answer about
-   the picture appears over the feed.
+   button. Tap it → the current frame goes to Claude.
 2. **Volume** — a **status bar** at the top (Waiting for picture → Reading
    picture → Response ready) and capture is triggered by a **hardware volume
    button** (iOS 17.2+, via `AVCaptureEventInteraction`; works while the app is
    foreground with the screen on).
+3. **History** — every capture, **foldered by day** (Today / Yesterday / date)
+   as collapsible native `DisclosureGroup`s in a `List`. Tap any shot to reopen
+   its answer.
+
+Claude's answer opens as a **native full-screen view** (`.fullScreenCover` with
+a `NavigationStack` + Done button), not a floating card.
 
 No system prompt is sent — just the image. Claude answers about the picture.
 
@@ -59,12 +64,15 @@ Nothing else changes.
 ```
 ASETest/
   ASETestApp.swift        app entry
-  RootView.swift          the 2-tab shell
-  LiveView.swift          mode 1: feed + capture button
-  VolumeView.swift        mode 2: status bar + volume trigger
+  RootView.swift          the 3-tab shell + full-screen result cover
+  LiveView.swift          tab 1: feed + capture button
+  VolumeView.swift        tab 2: status bar + volume trigger
+  HistoryView.swift       tab 3: captures foldered by day (List/DisclosureGroup)
+  ResultView.swift        full-screen answer (fullScreenCover content)
+  Capture.swift           Capture + HistoryGroup models
   MJPEGStream.swift       MJPEG-over-HTTP reader -> UIImage
   MJPEGView.swift         renders the feed
-  CaptureViewModel.swift  status machine + capture flow
+  CaptureViewModel.swift  status machine, capture flow, history
   VolumeButtonCapture.swift  hardware volume button -> capture
   ClaudeClient.swift      sends a frame to Claude (no system prompt)
   Config.swift            API key, pen URL, model

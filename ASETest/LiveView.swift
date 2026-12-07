@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Mode 1 — live feed with an on-screen Capture button.
+/// The answer opens full screen (see RootView's .fullScreenCover).
 struct LiveView: View {
     @ObservedObject var vm: CaptureViewModel
 
@@ -10,30 +11,23 @@ struct LiveView: View {
                 .ignoresSafeArea()
 
             VStack(spacing: 12) {
+                if let err = vm.errorText {
+                    Text(err)
+                        .font(.footnote)
+                        .foregroundStyle(.white)
+                        .padding(10)
+                        .background(.red.opacity(0.75), in: Capsule())
+                }
                 if vm.status == .reading {
                     ProgressView().tint(.white)
                 }
-                if !vm.answer.isEmpty {
-                    ScrollView {
-                        Text(vm.answer)
-                            .foregroundStyle(.white)
-                            .frame(maxWidth: .infinity, alignment: .leading)
-                            .padding(12)
-                    }
-                    .frame(maxHeight: 220)
-                    .background(.black.opacity(0.6))
-                    .clipShape(RoundedRectangle(cornerRadius: 14))
-                    .padding(.horizontal)
-                }
-
                 Button(action: vm.capture) {
                     Text(vm.status == .reading ? "Reading…" : "Capture")
                         .font(.headline)
                         .frame(maxWidth: .infinity)
                         .padding()
-                        .background(.white)
+                        .background(.white, in: Capsule())
                         .foregroundStyle(.black)
-                        .clipShape(Capsule())
                 }
                 .disabled(vm.status == .reading)
                 .padding(.horizontal)

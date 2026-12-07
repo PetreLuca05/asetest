@@ -1,8 +1,9 @@
 import UIKit
 import Combine
 
-/// Shared state for both modes: owns the stream, the status machine,
-/// and the Claude call.
+/// Shared state for every mode: owns the stream, the status machine,
+/// the capture history, and the full-screen result presentation.
+/// Uses the `Capture` / `HistoryGroup` types from Capture.swift.
 @MainActor
 final class CaptureViewModel: ObservableObject {
 
@@ -23,10 +24,27 @@ final class CaptureViewModel: ObservableObject {
     }
 
     @Published var status: Status = .waiting
-    @Published var answer: String = ""
-    @Published var lastShot: UIImage?
+    @Published var history: [Capture] = []
+    /// Drives the native .fullScreenCover: set it to show Claude's answer.
+    @Published var presentedCapture: Capture?
 
     let stream = MJPEGStream()
+
+    var errorText: String? {
+        if case .error(let e) = status { return e }
+        return nil
+    }
+
+    /// History grouped by day, newest first, for the foldered list.
+    var historyGroups: [HistoryGroup] {
+        let cal = Calendar.current
+        let byDay = Dictionary(grouping: history) { cal.startOfDay(for: $0.date) }
+        return byDay.keys.sorted(by: >).map { day in
+            HistoryGroup(id: day,
+                         label: Self.dayLabel(day),
+                         items: byDay[day]!.sorted { $0.date > $1.date })
+        }
+    }
 
     func startStream(_ url: String) { stream.start(urlString: url) }
     func stopStream() { stream.stop() }
@@ -37,17 +55,24 @@ final class CaptureViewModel: ObservableObject {
             status = .error("No live frame yet")
             return
         }
-        lastShot = frame
-        answer = ""
         status = .reading
         Task {
             do {
                 let text = try await ClaudeClient.analyze(image: frame)
-                self.answer = text
-                self.status = .response
+                let shot = Capture(image: frame, date: Date(), answer: text)
+                history.insert(shot, at: 0)
+                presentedCapture = shot
+                status = .response
             } catch {
-                self.status = .error(error.localizedDescription)
+                status = .error(error.localizedDescription)
             }
         }
+    }
+
+    static func dayLabel(_ day: Date) -> String {
+        let cal = Calendar.current
+        if cal.isDateInToday(day) { return "Today" }
+        if cal.isDateInYesterday(day) { return "Yesterday" }
+        return day.formatted(.dateTime.day().month().year())
     }
 }

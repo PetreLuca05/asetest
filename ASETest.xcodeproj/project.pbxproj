@@ -17,6 +17,9 @@
 		1A00000000000000000B0008 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0008 /* LiveView.swift */; };
 		1A00000000000000000B0009 /* VolumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0009 /* VolumeView.swift */; };
 		1A00000000000000000B000A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000A /* RootView.swift */; };
+		1A00000000000000000B000B /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000B /* Capture.swift */; };
+		1A00000000000000000B000C /* ResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000C /* ResultView.swift */; };
+		1A00000000000000000B000D /* HistoryView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000D /* HistoryView.swift */; };
 /* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
@@ -30,6 +33,9 @@
 		1A00000000000000000F0008 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
 		1A00000000000000000F0009 /* VolumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeView.swift; sourceTree = "<group>"; };
 		1A00000000000000000F000A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F000B /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
+		1A00000000000000000F000C /* ResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F000D /* HistoryView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = HistoryView.swift; sourceTree = "<group>"; };
 		1A00000000000000000F00E0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
 		1A00000000000000000B00B2 /* ASETest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ASETest.app; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
@@ -60,9 +66,12 @@
 				1A00000000000000000F000A /* RootView.swift */,
 				1A00000000000000000F0008 /* LiveView.swift */,
 				1A00000000000000000F0009 /* VolumeView.swift */,
+				1A00000000000000000F000D /* HistoryView.swift */,
+				1A00000000000000000F000C /* ResultView.swift */,
 				1A00000000000000000F0005 /* MJPEGView.swift */,
 				1A00000000000000000F0004 /* MJPEGStream.swift */,
 				1A00000000000000000F0006 /* CaptureViewModel.swift */,
+				1A00000000000000000F000B /* Capture.swift */,
 				1A00000000000000000F0007 /* VolumeButtonCapture.swift */,
 				1A00000000000000000F0003 /* ClaudeClient.swift */,
 				1A00000000000000000F0002 /* Config.swift */,
@@ -151,6 +160,9 @@
 				1A00000000000000000B000A /* RootView.swift in Sources */,
 				1A00000000000000000B0008 /* LiveView.swift in Sources */,
 				1A00000000000000000B0009 /* VolumeView.swift in Sources */,
+				1A00000000000000000B000B /* Capture.swift in Sources */,
+				1A00000000000000000B000C /* ResultView.swift in Sources */,
+				1A00000000000000000B000D /* HistoryView.swift in Sources */,
 				1A00000000000000000B0005 /* MJPEGView.swift in Sources */,
 				1A00000000000000000B0004 /* MJPEGStream.swift in Sources */,
 				1A00000000000000000B0006 /* CaptureViewModel.swift in Sources */,

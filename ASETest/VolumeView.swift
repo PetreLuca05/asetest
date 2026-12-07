@@ -1,6 +1,7 @@
 import SwiftUI
 
 /// Mode 2 — status bar at the top, capture triggered by a volume button.
+/// The answer opens full screen (see RootView's .fullScreenCover).
 struct VolumeView: View {
     @ObservedObject var vm: CaptureViewModel
 
@@ -8,16 +9,6 @@ struct VolumeView: View {
         VStack(spacing: 0) {
             statusBar
             MJPEGView(stream: vm.stream)
-            if !vm.answer.isEmpty {
-                ScrollView {
-                    Text(vm.answer)
-                        .foregroundStyle(.white)
-                        .frame(maxWidth: .infinity, alignment: .leading)
-                        .padding()
-                }
-                .frame(maxHeight: 240)
-                .background(.black)
-            }
         }
         .background(Color.black)
         // Invisible host for the hardware-button interaction.

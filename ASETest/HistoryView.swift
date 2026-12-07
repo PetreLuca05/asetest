@@ -1,0 +1,65 @@
+import SwiftUI
+
+/// Mode 3 — capture history, foldered by day with native collapsible
+/// DisclosureGroups inside a List. Tapping a shot reopens its answer.
+struct HistoryView: View {
+    @ObservedObject var vm: CaptureViewModel
+
+    var body: some View {
+        NavigationStack {
+            Group {
+                if vm.history.isEmpty {
+                    ContentUnavailableView(
+                        "No captures yet",
+                        systemImage: "clock",
+                        description: Text("Captured pictures show up here, grouped by day.")
+                    )
+                } else {
+                    List {
+                        ForEach(vm.historyGroups) { group in
+                            DisclosureGroup {
+                                ForEach(group.items) { item in
+                                    Button { vm.presentedCapture = item } label: {
+                                        HistoryRow(capture: item)
+                                    }
+                                    .buttonStyle(.plain)
+                                }
+                            } label: {
+                                Label("\(group.label) · \(group.items.count)",
+                                      systemImage: "folder")
+                                    .font(.subheadline.weight(.semibold))
+                            }
+                        }
+                    }
+                }
+            }
+            .navigationTitle("History")
+        }
+    }
+}
+
+private struct HistoryRow: View {
+    let capture: Capture
+    var body: some View {
+        HStack(spacing: 12) {
+            Image(uiImage: capture.image)
+                .resizable()
+                .scaledToFill()
+                .frame(width: 46, height: 46)
+                .clipShape(RoundedRectangle(cornerRadius: 9))
+
+            VStack(alignment: .leading, spacing: 3) {
+                Text(capture.answer)
+                    .font(.subheadline)
+                    .lineLimit(2)
+                Text(capture.date, style: .time)
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer()
+            Image(systemName: "chevron.right")
+                .font(.caption)
+                .foregroundStyle(.tertiary)
+        }
+    }
+}
