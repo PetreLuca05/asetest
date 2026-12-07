@@ -1,0 +1,11 @@
+# Xcode / macOS
+.DS_Store
+xcuserdata/
+*.xcuserstate
+build/
+DerivedData/
+*.xcscmblueprint
+*.xccheckout
+
+# Secrets — if you move your key out of Config.swift
+Secrets.swift

@@ -1,0 +1,21 @@
+# Common default telnet / RTSP credentials for budget IP-camera chipsets.
+# If recon.sh shows port 23 or 2323 open, try these (telnet <ip> [port]).
+# These are the factory defaults widely documented for these SoCs — only
+# ever use them on your own device.
+
+root:
+root:root
+root:123456
+root:xc3511          # Xiongmai
+root:vizxv
+root:7ujMko0admin
+root:ivdev
+admin:
+admin:admin
+admin:123456
+admin:1234
+default:
+default:tlJwpbo6
+
+# RTSP URLs often accept the same user:pass, e.g.:
+#   rtsp://admin:admin@<ip>:554/live/ch00_0

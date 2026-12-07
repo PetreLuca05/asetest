@@ -1,0 +1,291 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {
+	};
+	objectVersion = 56;
+	objects = {
+
+/* Begin PBXBuildFile section */
+		1A00000000000000000B0001 /* ASETestApp.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0001 /* ASETestApp.swift */; };
+		1A00000000000000000B0002 /* Config.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0002 /* Config.swift */; };
+		1A00000000000000000B0003 /* ClaudeClient.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0003 /* ClaudeClient.swift */; };
+		1A00000000000000000B0004 /* MJPEGStream.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0004 /* MJPEGStream.swift */; };
+		1A00000000000000000B0005 /* MJPEGView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0005 /* MJPEGView.swift */; };
+		1A00000000000000000B0006 /* CaptureViewModel.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0006 /* CaptureViewModel.swift */; };
+		1A00000000000000000B0007 /* VolumeButtonCapture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0007 /* VolumeButtonCapture.swift */; };
+		1A00000000000000000B0008 /* LiveView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0008 /* LiveView.swift */; };
+		1A00000000000000000B0009 /* VolumeView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0009 /* VolumeView.swift */; };
+		1A00000000000000000B000A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000A /* RootView.swift */; };
+/* End PBXBuildFile section */
+
+/* Begin PBXFileReference section */
+		1A00000000000000000F0001 /* ASETestApp.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ASETestApp.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0002 /* Config.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Config.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0003 /* ClaudeClient.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ClaudeClient.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0004 /* MJPEGStream.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MJPEGStream.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0005 /* MJPEGView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = MJPEGView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0006 /* CaptureViewModel.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CaptureViewModel.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0007 /* VolumeButtonCapture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeButtonCapture.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0008 /* LiveView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = LiveView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0009 /* VolumeView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = VolumeView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F000A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F00E0 /* Info.plist */ = {isa = PBXFileReference; lastKnownFileType = text.plist.xml; path = Info.plist; sourceTree = "<group>"; };
+		1A00000000000000000B00B2 /* ASETest.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = ASETest.app; sourceTree = BUILT_PRODUCTS_DIR; };
+/* End PBXFileReference section */
+
+/* Begin PBXFrameworksBuildPhase section */
+		1A00000000000000000C0002 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXFrameworksBuildPhase section */
+
+/* Begin PBXGroup section */
+		1A00000000000000000000A2 = {
+			isa = PBXGroup;
+			children = (
+				1A00000000000000000000A3 /* ASETest */,
+				1A00000000000000000000A4 /* Products */,
+			);
+			sourceTree = "<group>";
+		};
+		1A00000000000000000000A3 /* ASETest */ = {
+			isa = PBXGroup;
+			children = (
+				1A00000000000000000F0001 /* ASETestApp.swift */,
+				1A00000000000000000F000A /* RootView.swift */,
+				1A00000000000000000F0008 /* LiveView.swift */,
+				1A00000000000000000F0009 /* VolumeView.swift */,
+				1A00000000000000000F0005 /* MJPEGView.swift */,
+				1A00000000000000000F0004 /* MJPEGStream.swift */,
+				1A00000000000000000F0006 /* CaptureViewModel.swift */,
+				1A00000000000000000F0007 /* VolumeButtonCapture.swift */,
+				1A00000000000000000F0003 /* ClaudeClient.swift */,
+				1A00000000000000000F0002 /* Config.swift */,
+				1A00000000000000000F00E0 /* Info.plist */,
+			);
+			path = ASETest;
+			sourceTree = "<group>";
+		};
+		1A00000000000000000000A4 /* Products */ = {
+			isa = PBXGroup;
+			children = (
+				1A00000000000000000B00B2 /* ASETest.app */,
+			);
+			name = Products;
+			sourceTree = "<group>";
+		};
+/* End PBXGroup section */
+
+/* Begin PBXNativeTarget section */
+		1A00000000000000000000B1 /* ASETest */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 1A00000000000000000000D4 /* Build configuration list for PBXNativeTarget "ASETest" */;
+			buildPhases = (
+				1A00000000000000000C0001 /* Sources */,
+				1A00000000000000000C0002 /* Frameworks */,
+				1A00000000000000000C0003 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			name = ASETest;
+			productName = ASETest;
+			productReference = 1A00000000000000000B00B2 /* ASETest.app */;
+			productType = "com.apple.product-type.application";
+		};
+/* End PBXNativeTarget section */
+
+/* Begin PBXProject section */
+		1A00000000000000000000A1 /* Project object */ = {
+			isa = PBXProject;
+			attributes = {
+				BuildIndependentTargetsInParallel = 1;
+				LastSwiftUpdateCheck = 1520;
+				LastUpgradeCheck = 1520;
+				TargetAttributes = {
+					1A00000000000000000000B1 = {
+						CreatedOnToolsVersion = 15.2;
+					};
+				};
+			};
+			buildConfigurationList = 1A00000000000000000000D1 /* Build configuration list for PBXProject "ASETest" */;
+			compatibilityVersion = "Xcode 14.0";
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (
+				en,
+				Base,
+			);
+			mainGroup = 1A00000000000000000000A2;
+			productRefGroup = 1A00000000000000000000A4 /* Products */;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (
+				1A00000000000000000000B1 /* ASETest */,
+			);
+		};
+/* End PBXProject section */
+
+/* Begin PBXResourcesBuildPhase section */
+		1A00000000000000000C0003 /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXResourcesBuildPhase section */
+
+/* Begin PBXSourcesBuildPhase section */
+		1A00000000000000000C0001 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+				1A00000000000000000B0001 /* ASETestApp.swift in Sources */,
+				1A00000000000000000B000A /* RootView.swift in Sources */,
+				1A00000000000000000B0008 /* LiveView.swift in Sources */,
+				1A00000000000000000B0009 /* VolumeView.swift in Sources */,
+				1A00000000000000000B0005 /* MJPEGView.swift in Sources */,
+				1A00000000000000000B0004 /* MJPEGStream.swift in Sources */,
+				1A00000000000000000B0006 /* CaptureViewModel.swift in Sources */,
+				1A00000000000000000B0007 /* VolumeButtonCapture.swift in Sources */,
+				1A00000000000000000B0003 /* ClaudeClient.swift in Sources */,
+				1A00000000000000000B0002 /* Config.swift in Sources */,
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXSourcesBuildPhase section */
+
+/* Begin XCBuildConfiguration section */
+		1A00000000000000000000D2 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				CLANG_WARN_DOCUMENTATION_COMMENTS = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = dwarf;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				ENABLE_TESTABILITY = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_DYNAMIC_NO_PIC = NO;
+				GCC_NO_COMMON_BLOCKS = YES;
+				GCC_OPTIMIZATION_LEVEL = 0;
+				GCC_PREPROCESSOR_DEFINITIONS = (
+					"DEBUG=1",
+					"$(inherited)",
+				);
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = INCLUDE_SOURCE;
+				MTL_FAST_MATH = YES;
+				ONLY_ACTIVE_ARCH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_ACTIVE_COMPILATION_CONDITIONS = DEBUG;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+			};
+			name = Debug;
+		};
+		1A00000000000000000000D3 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ANALYZER_NONNULL = YES;
+				CLANG_ENABLE_MODULES = YES;
+				CLANG_ENABLE_OBJC_ARC = YES;
+				CLANG_WARN_BOOL_CONVERSION = YES;
+				COPY_PHASE_STRIP = NO;
+				DEBUG_INFORMATION_FORMAT = "dwarf-with-dsym";
+				ENABLE_NS_ASSERTIONS = NO;
+				ENABLE_STRICT_OBJC_MSGSEND = YES;
+				GCC_C_LANGUAGE_STANDARD = gnu11;
+				GCC_NO_COMMON_BLOCKS = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				MTL_ENABLE_DEBUG_INFO = NO;
+				MTL_FAST_MATH = YES;
+				SDKROOT = iphoneos;
+				SWIFT_COMPILATION_MODE = wholemodule;
+				SWIFT_OPTIMIZATION_LEVEL = "-O";
+				VALIDATE_PRODUCT = YES;
+			};
+			name = Release;
+		};
+		1A00000000000000000000D5 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ASETest/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.petreluca.asetest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		1A00000000000000000000D6 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_PREVIEWS = YES;
+				GENERATE_INFOPLIST_FILE = NO;
+				INFOPLIST_FILE = ASETest/Info.plist;
+				IPHONEOS_DEPLOYMENT_TARGET = 17.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.petreluca.asetest;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
+/* End XCBuildConfiguration section */
+
+/* Begin XCConfigurationList section */
+		1A00000000000000000000D1 /* Build configuration list for PBXProject "ASETest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A00000000000000000000D2 /* Debug */,
+				1A00000000000000000000D3 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		1A00000000000000000000D4 /* Build configuration list for PBXNativeTarget "ASETest" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				1A00000000000000000000D5 /* Debug */,
+				1A00000000000000000000D6 /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+/* End XCConfigurationList section */
+	};
+	rootObject = 1A00000000000000000000A1 /* Project object */;
+}
