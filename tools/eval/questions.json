@@ -1,0 +1,531 @@
+[
+ {
+  "n": 1,
+  "kind": "text",
+  "question": "În câte exemplare originale se întocmește scrisoarea de transport aerian (AWB)?",
+  "options": [
+   "două",
+   "trei",
+   "patru",
+   "nouă"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURSUL 7.pdf",
+    13
+   ],
+   [
+    "CURSUL  TRANSPORTURI INTERNATIONALE SLIDE.pdf",
+    null
+   ]
+  ]
+ },
+ {
+  "n": 2,
+  "kind": "text",
+  "question": "Mărfurile de origine neunională circulă pe teritoriul vamal unional sub acoperirea documentului:",
+  "options": [
+   "T1",
+   "T2",
+   "EUR.1",
+   "CMR"
+  ],
+  "answer": "a",
+  "sources": [
+   [
+    "CURSURILE 8-9.pdf",
+    8
+   ]
+  ]
+ },
+ {
+  "n": 3,
+  "kind": "text",
+  "question": "Contractul prin care navlositorul obține, pe o perioadă determinată, posesia și controlul complet al navei este:",
+  "options": [
+   "contractul pe călătorie",
+   "contractul pe timp",
+   "contractul pe navă goală",
+   "contractul de expediție"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSUL  TRANSPORTURI INTERNATIONALE SLIDE.pdf",
+    13
+   ]
+  ]
+ },
+ {
+  "n": 4,
+  "kind": "picture",
+  "question": "Conform tabelului din curs, ce procentaj din bugetul participării la un târg revine proiectării și construirii standului?",
+  "options": [
+   "25-30%",
+   "15-20%",
+   "10-12%",
+   "40-45%"
+  ],
+  "answer": "d",
+  "sources": [
+   [
+    "CURSUL 4 SLIDE-URI.pdf",
+    15
+   ]
+  ]
+ },
+ {
+  "n": 5,
+  "kind": "outside",
+  "question": "Regulile York-Anvers reglementează:",
+  "options": [
+   "avaria comună",
+   "transportul rutier",
+   "incasso-ul documentar",
+   "arbitrajul comercial"
+  ],
+  "answer": "a",
+  "sources": []
+ },
+ {
+  "n": 6,
+  "kind": "text",
+  "question": "Clauza de preț potrivit căreia în prețul mărfii nu se includ nici prețul ambalajului intern, nici cel al ambalajului extern este:",
+  "options": [
+   "neto",
+   "neto plus ambalajul",
+   "neto/neto",
+   "bruto per neto"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSUL 6.pdf",
+    9
+   ]
+  ]
+ },
+ {
+  "n": 7,
+  "kind": "text",
+  "question": "Dimensiunile standard ale euro paletului sunt:",
+  "options": [
+   "1000 x 1200 mm",
+   "800 x 1200 mm",
+   "1016 x 1219,2 mm",
+   "800 x 1000 mm"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURSUL 6.pdf",
+    13
+   ]
+  ]
+ },
+ {
+  "n": 8,
+  "kind": "text",
+  "question": "Sunt caracteristici ale transportului cu nave tramp (selectați unul sau mai multe):",
+  "options": [
+   "mărfuri vrac",
+   "itinerariu fix",
+   "navlul este negociabil",
+   "charter party"
+  ],
+  "answer": "acd",
+  "sources": [
+   [
+    "CURSUL 7.pdf",
+    4
+   ]
+  ]
+ },
+ {
+  "n": 9,
+  "kind": "picture",
+  "question": "În cadrul acțiunii de follow-up după un târg, ce i se poate cere clientului după 9 luni?",
+  "options": [
+   "să trimită trei referințe",
+   "să plătească un avans",
+   "să returneze mostrele",
+   "să semneze un contract-cadru"
+  ],
+  "answer": "a",
+  "sources": [
+   [
+    "CURSUL 4 SLIDE-URI.pdf",
+    16
+   ]
+  ]
+ },
+ {
+  "n": 10,
+  "kind": "outside",
+  "question": "Cota standard de TVA aplicată în Ungaria este:",
+  "options": [
+   "19%",
+   "21%",
+   "25%",
+   "27%"
+  ],
+  "answer": "d",
+  "sources": []
+ },
+ {
+  "n": 11,
+  "kind": "text",
+  "question": "Pentru a fi acceptate de bancă la scontare, titlurile de credit trebuie neapărat:",
+  "options": [
+   "să fi ajuns la scadență",
+   "să fi fost acceptate în prealabil de importator",
+   "să fie emise de banca centrală",
+   "să fie însoțite de un acreditiv"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURSUL 12.pdf",
+    9
+   ]
+  ]
+ },
+ {
+  "n": 12,
+  "kind": "text",
+  "question": "În cazul ofertei ferme de forfetare (commitment letter), exportatorul plătește:",
+  "options": [
+   "un comision de opțiune",
+   "o taxă de rescont",
+   "un comision de angajament",
+   "o primă de asigurare"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSUL 12.pdf",
+    15
+   ]
+  ]
+ },
+ {
+  "n": 13,
+  "kind": "text",
+  "question": "Acceptarea cambiei de către importator, la prezentare de către banca prezentatoare, se numește:",
+  "options": [
+   "accept comercial",
+   "accept bancar",
+   "aval",
+   "andosare"
+  ],
+  "answer": "a",
+  "sources": [
+   [
+    "CURSURILE 10-11.pdf",
+    9
+   ]
+  ]
+ },
+ {
+  "n": 14,
+  "kind": "picture",
+  "question": "În exemplul de declarație vamală din curs (mărfuri din Taiwan, FOB Taipei), valoarea statistică este:",
+  "options": [
+   "6918.00",
+   "21983.33",
+   "85287.11",
+   "24484.18"
+  ],
+  "answer": "d",
+  "sources": [
+   [
+    "CURS VAMA 2.pdf",
+    10
+   ],
+   [
+    "CURS VAMA 2.pdf",
+    60
+   ]
+  ]
+ },
+ {
+  "n": 15,
+  "kind": "outside",
+  "question": "China a aderat la Organizația Mondială a Comerțului în anul:",
+  "options": [
+   "1995",
+   "1999",
+   "2001",
+   "2005"
+  ],
+  "answer": "c",
+  "sources": []
+ },
+ {
+  "n": 16,
+  "kind": "text",
+  "question": "Nu sunt supuse declarației de reexport (selectați unul sau mai multe):",
+  "options": [
+   "mărfurile în tranzit extern care doar traversează teritoriul vamal al Uniunii",
+   "mărfurile transbordate într-o zonă liberă",
+   "mărfurile neunionale scoase din antrepozitul vamal",
+   "mărfurile depozitate temporar, reexportate direct din spațiul de depozitare temporară"
+  ],
+  "answer": "abd",
+  "sources": [
+   [
+    "CURS VAMA 1.pdf",
+    14
+   ]
+  ]
+ },
+ {
+  "n": 17,
+  "kind": "text",
+  "question": "Conform Incoterms 2010, sunt destinate exclusiv transportului maritim (selectați unul sau mai multe):",
+  "options": [
+   "FAS",
+   "CPT",
+   "CFR",
+   "DAP",
+   "FOB"
+  ],
+  "answer": "ace",
+  "sources": [
+   [
+    "CURSUL 5.pdf",
+    27
+   ]
+  ]
+ },
+ {
+  "n": 18,
+  "kind": "text",
+  "question": "În transportul maritim, manifestul mărfurilor se prezintă autorităților vamale în termen de:",
+  "options": [
+   "12 ore de la sosirea navei în port",
+   "24 de ore de la sosirea navei în port",
+   "48 de ore de la sosirea navei în port",
+   "72 de ore de la sosirea navei în port"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURSURILE 8-9.pdf",
+    14
+   ]
+  ]
+ },
+ {
+  "n": 19,
+  "kind": "picture",
+  "question": "În lista de colisaj ALRO prezentată în curs, greutatea brută totală (tone) este:",
+  "options": [
+   "19.228",
+   "6.848",
+   "19.720",
+   "5.820"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSUL 6- SLIDE-URI.pdf",
+    36
+   ]
+  ]
+ },
+ {
+  "n": 20,
+  "kind": "outside",
+  "question": "Clauzele Institute Cargo Clauses (A) oferă:",
+  "options": [
+   "doar acoperirea pierderii totale",
+   "acoperire de tip „toate riscurile”",
+   "doar acoperirea riscului de furt",
+   "doar acoperirea riscului de război"
+  ],
+  "answer": "b",
+  "sources": []
+ },
+ {
+  "n": 21,
+  "kind": "picture",
+  "question": "În factura externă ALRO prezentată în curs, valoarea totală a mărfurilor (USD) este:",
+  "options": [
+   "12042,77",
+   "14400,91",
+   "40386,21",
+   "13942,53"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSUL 6- SLIDE-URI.pdf",
+    35
+   ]
+  ]
+ },
+ {
+  "n": 22,
+  "kind": "text",
+  "question": "Teoria potrivit căreia contractul este încheiat atunci când emitentul primește acceptarea din partea destinatarului ofertei este:",
+  "options": [
+   "teoria declarațiunii",
+   "teoria emisiunii",
+   "teoria recepțiunii",
+   "teoria informațiunii"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSUL 5.pdf",
+    12
+   ]
+  ]
+ },
+ {
+  "n": 23,
+  "kind": "picture",
+  "question": "Conform graficului din curs privind târgurile, obiectivul cel mai important pentru expozanți este:",
+  "options": [
+   "încheierea de contracte",
+   "promovarea companiei",
+   "lansarea de noi produse",
+   "schimbul de informații"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURSUL 4 SLIDE-URI.pdf",
+    13
+   ]
+  ]
+ },
+ {
+  "n": 24,
+  "kind": "text",
+  "question": "Acreditivul deschis pentru o anumită valoare (tranșă), pe care banca îl reîntregește automat pentru fiecare nouă tranșă, este acreditivul:",
+  "options": [
+   "reînnoibil (revolving)",
+   "transferabil",
+   "back-to-back",
+   "stand-by"
+  ],
+  "answer": "a",
+  "sources": [
+   [
+    "CURSURILE 10-11.pdf",
+    20
+   ]
+  ]
+ },
+ {
+  "n": 25,
+  "kind": "picture",
+  "question": "În condiția de livrare CPT (Incoterms 2020), riscul se transferă cumpărătorului:",
+  "options": [
+   "la poarta fabricii vânzătorului",
+   "la descărcarea mărfii în portul de destinație",
+   "la predarea mărfii către primul transportator",
+   "la locul de destinație numit"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "INCOTERMS.pdf",
+    9
+   ]
+  ]
+ },
+ {
+  "n": 26,
+  "kind": "text",
+  "question": "În regimul de admitere temporară, termenul maxim de reexport a mărfurilor în UE, dat ca exemplu în curs, este de:",
+  "options": [
+   "șase luni",
+   "un an",
+   "doi ani",
+   "cinci ani"
+  ],
+  "answer": "c",
+  "sources": [
+   [
+    "CURSURILE 8-9.pdf",
+    12
+   ]
+  ]
+ },
+ {
+  "n": 27,
+  "kind": "picture",
+  "question": "În exemplul de declarație vamală din curs, codul mărfii pentru articolul „SET TOP BOX” este:",
+  "options": [
+   "19059045",
+   "85287113",
+   "76061291",
+   "10003077"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURS VAMA 2.pdf",
+    17
+   ]
+  ]
+ },
+ {
+  "n": 28,
+  "kind": "text",
+  "question": "Dacă mărfurile sunt plasate simultan sub liberă circulație și consum la punctul de intrare pe teritoriul vamal, baza de calcul pentru TVA este:",
+  "options": [
+   "valoarea în vamă la import",
+   "valoarea în vamă la import + cuantumul taxelor vamale",
+   "cuantumul taxelor vamale + cheltuieli logistice",
+   "prețul de vânzare pe piața internă"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "CURSURILE 8-9.pdf",
+    22
+   ]
+  ]
+ },
+ {
+  "n": 29,
+  "kind": "picture",
+  "question": "În schema tipologiei contractelor internaționale din curs, franciza este o formă de:",
+  "options": [
+   "export",
+   "cooperare",
+   "implantare",
+   "intermediere"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "5 CURS 5 CONTRACTAREA.pdf",
+    2
+   ]
+  ]
+ },
+ {
+  "n": 30,
+  "kind": "text",
+  "question": "Ansamblul de clauze prestabilite, destinate a fi inserate într-un număr nedeterminat de contracte de același tip, reprezintă:",
+  "options": [
+   "contractul specific",
+   "condițiile generale",
+   "contractul tip",
+   "scrisoarea de intenție"
+  ],
+  "answer": "b",
+  "sources": [
+   [
+    "5 CURS 5 CONTRACTAREA.pdf",
+    16
+   ]
+  ]
+ }
+]

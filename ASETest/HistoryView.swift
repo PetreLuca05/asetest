@@ -39,7 +39,12 @@ struct HistoryView: View {
 }
 
 private struct HistoryRow: View {
-    let capture: Capture
+    @ObservedObject var capture: Capture
+
+    private var title: String {
+        capture.items.first?.question ?? capture.error ?? (capture.isLoading ? "Reading your test…" : "No questions found")
+    }
+
     var body: some View {
         HStack(spacing: 12) {
             Image(uiImage: capture.image)
@@ -49,7 +54,7 @@ private struct HistoryRow: View {
                 .clipShape(RoundedRectangle(cornerRadius: 9))
 
             VStack(alignment: .leading, spacing: 3) {
-                Text(capture.answer)
+                Text(title)
                     .font(.subheadline)
                     .lineLimit(2)
                 Text(capture.date, style: .time)

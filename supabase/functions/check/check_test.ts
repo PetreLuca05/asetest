@@ -1,0 +1,129 @@
+// cd supabase/functions/check && deno test --allow-all      (fake Claude, nothing is billed)
+import { assert, assertEquals } from "jsr:@std/assert@1";
+import { answer, type Item } from "./answer.ts";
+import { check, parse } from "./parse.ts";
+import { documentBlocks } from "./prompt.ts";
+
+const documents = [
+  { file: "CURSUL 12.pdf", pages: ["Titlurile trebuie neapărat să fi fost **acceptate** în prealabil\nde importator."] },
+  { file: "CURSUL 4 SLIDE-URI.pdf", pages: ["x", "| Proiectarea și construirea standului | 40-45 % |"] },
+];
+const TEXT = `Q: 1. Titlurile?
+A: b. acceptate
+C: 97
+S: CURSURILE 12 (document "CURSUL 12") | 1 | "sa fi fost acceptate în  prealabil de importator"
+
+Q: 2. Ungaria?
+A: OUTSIDE
+
+Q: 3. Standul?
+A: d. 40-45%
+a. altceva
+C: 90
+S: CURSUL 4 SLIDE-URI | pagina 1 | Proiectarea și construirea standului | 40-45 %
+`;
+
+Deno.test("a source is verified if the quote is on the named page", () => {
+  const [one, , three] = parse(TEXT, true);
+  assertEquals(check(one.source, documents).status, "verified");
+  assertEquals(check(one.source, documents).file, "CURSUL 12");
+  assertEquals(check({ file: "CURSUL 12", page: 2, quote: "sa fi fost acceptate in prealabil" }, documents).status, "unverified");
+  assertEquals(check({ ...three.source!, page: 2 }, documents).status, "verified");
+  assertEquals(check({ ...one.source!, quote: "de" }, documents).status, "unverified");
+  assertEquals(check(null, documents).status, "unverified");
+});
+
+Deno.test("a wrong page is corrected only by an exact quote in the same file", () => {
+  const quote = "Titlurile se scontează la bancă";
+  const pages = ["x", `a ${quote} b`, "x", "x", "x", "x", `Titlurile se\n scontează  la bancă`, "scurt 12"];
+  const docs = [{ file: "A.pdf", pages }, { file: "B.pdf", pages: ["x", "x", "Doar în fișierul B se află asta"] }];
+  const on = (page: number, q = quote) => check({ file: "A", page, quote: q }, docs);
+  assertEquals([on(3).status, on(3).page], ["verified", 2]);
+  assertEquals([on(6).status, on(6).page], ["verified", 7]);   // closest, line breaks ignored
+  assertEquals([on(99).status, on(99).page], ["verified", 7]);
+  assertEquals([on(3, "titlurile se sconteaza la banca").status, on(3, "titlurile se sconteaza la banca").page], ["unverified", 3]);
+  assertEquals(on(3, "scurt 12").status, "unverified");
+  assertEquals(on(3, "Doar în fișierul B se află asta").status, "unverified");
+});
+
+Deno.test("half-written text never shows markers, OUTSIDE or half a number", () => {
+  for (let n = 0; n <= TEXT.length; n++) {
+    for (const i of parse(TEXT.slice(0, n), false)) {
+      assert(!/OUT|^[QACS]:/m.test(i.answer), i.answer);
+      assert([null, 97, 90].includes(i.confidence));
+    }
+  }
+});
+
+Deno.test("the cached part is byte-identical", () => {
+  assertEquals(JSON.stringify(documentBlocks(documents, "5m")), JSON.stringify(documentBlocks(structuredClone(documents), "5m")));
+});
+
+// deno-lint-ignore no-explicit-any
+function fake(stream: string, fallback: (web: boolean, signal: AbortSignal) => Promise<any>, stop = "end_turn") {
+  return { messages: { create: (body: any, options: any) => {
+    if (!body.stream) return fallback(!!body.tools, options.signal);
+    return Promise.resolve((async function* () {
+      yield { type: "message_start", message: { usage: { input_tokens: 10, cache_read_input_tokens: 1000 } } };
+      for (let i = 0; i < stream.length; i += 7) {
+        await new Promise((r) => setTimeout(r, 0));
+        yield { type: "content_block_delta", delta: { type: "text_delta", text: stream.slice(i, i + 7) } };
+      }
+      yield { type: "message_delta", delta: { stop_reason: stop }, usage: { output_tokens: 5 } };
+    })());
+  } } } as any;
+}
+const reply = (text: string, extra: unknown[] = []) => ({ content: [...extra, { type: "text", text }], usage: { input_tokens: 1, output_tokens: 1 } });
+
+async function run(client: any, webTimeoutMs = 1000, origin: "gallery" | "camera" = "gallery") {
+  const events: any[] = [];
+  await answer(client, { model: "claude-sonnet-5-5", webTimeoutMs }, { image: "", mediaType: "image/jpeg", origin, cache: "5m", documents },
+    (e) => events.push(e), new AbortController().signal);
+  const final = new Map<number, Item>(events.filter((e) => e.type === "item").map((e) => [e.id, e]));
+  return { events, items: [...final.values()].sort((a, b) => a.id - b.id) };
+}
+
+Deno.test("material answers don't wait for a slow fallback", async () => {
+  const { events, items } = await run(fake(TEXT, async () => {
+    await new Promise((r) => setTimeout(r, 300));
+    return reply("Caut.\nQ: 2. Ungaria?\nA: d. 27%\nC: 97", [{ type: "web_search_tool_result", content: [{ url: "https://x.ro", title: "X" }] }]);
+  }));
+  assertEquals(items.map((i) => [i.label, i.answer, i.confidence]), [["material", "b. acceptate", 97], ["web", "d. 27%", 97], ["material", "d. 40-45%\na. altceva", 90]]);
+  assert(events.findIndex((e) => e.id === 2 && e.confidence) < events.findIndex((e) => e.label === "web"));
+  assert(events.some((e) => e.id === 0 && e.source.status === "checking"));
+  assertEquals(events.at(-1).type, "done");
+});
+
+Deno.test("web search that hangs or fails still ends in an answer", async () => {
+  const general = fake(TEXT, (web, signal) => web
+    ? new Promise((_, no) => signal.addEventListener("abort", () => no(new Error("timeout"))))
+    : Promise.resolve(reply("A: d. 27%\nC: 80")));
+  assertEquals((await run(general, 50)).items[1].label, "general");
+  let calls = 0;
+  const flaky = fake(TEXT, () => ++calls < 3 ? Promise.reject(new Error("529")) : Promise.resolve(reply("A: d. 27%\nC: 80")));
+  assertEquals((await run(flaky)).items[1].answer, "d. 27%");
+});
+
+Deno.test("a cut-off answer is redone and reported", async () => {
+  const { events, items } = await run(fake("Q: 1. Unu?\nA: b. acc", () => Promise.resolve(reply("A: b. acceptate\nC: 70")), "max_tokens"));
+  assertEquals([items[0].answer, items[0].label], ["b. acceptate", "general"]);
+  assert(events.some((e) => e.type === "error"));
+});
+
+Deno.test("camera photos keep blank questions blank", async () => {
+  const { items } = await run(fake("Q: 1. Unu?\nA: Necompletat\n", () => Promise.reject(new Error("must not be called"))), 50, "camera");
+  assertEquals([items[0].answer, items[0].label, items[0].source.status], ["Necompletat", "material", "none"]);
+});
+
+Deno.test("web links start with the page Claude cited", async () => {
+  const { items } = await run(fake(TEXT, () => Promise.resolve({
+    content: [
+      { type: "web_search_tool_result", content: [1, 2, 3, 4].map((n) => ({ url: `https://${n}.ro`, title: `${n}` })) },
+      { type: "text", text: "Q: 2. Ungaria?\nA: " },
+      { type: "text", text: "d. 27%", citations: [{ type: "web_search_result_location", url: "https://4.ro", title: "4" }] },
+      { type: "text", text: "\nC: 97" },
+    ],
+    usage: {},
+  })));
+  assertEquals([items[1].label, items[1].answer, items[1].source.links?.map((l) => l.title)], ["web", "d. 27%", ["4", "1", "2"]]);
+});

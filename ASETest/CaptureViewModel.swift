@@ -1,5 +1,7 @@
 import UIKit
 import Combine
+import PhotosUI
+import SwiftUI
 
 /// Shared state for every mode: owns the stream, the status machine,
 /// the capture history, and the full-screen result presentation.
@@ -29,6 +31,11 @@ final class CaptureViewModel: ObservableObject {
     @Published var presentedCapture: Capture?
 
     let stream = MJPEGStream()
+    let phoneCamera = PhoneCamera()
+    let memory = MemoryStore()
+    private let store = HistoryStore()
+
+    init() { history = store.load() }
 
     var errorText: String? {
         if case .error(let e) = status { return e }
@@ -46,27 +53,75 @@ final class CaptureViewModel: ObservableObject {
         }
     }
 
-    func startStream(_ url: String) { stream.start(urlString: url) }
-    func stopStream() { stream.stop() }
+    // Each camera runs only while its tab is on screen.
+    func startPen() {
+        clearError()
+        stream.start(urlString: Config.defaultStreamURL)
+    }
+    func stopPen() { stream.stop() }
 
-    func capture() {
+    func startPhone() {
+        clearError()
+        phoneCamera.start()
+    }
+    func stopPhone() { phoneCamera.stop() }
+
+    func capturePen() { check(stream.image, origin: .camera) }
+    func capturePhone() { check(phoneCamera.image, origin: .camera) }
+
+    /// A practice test picked from the gallery: blank questions get answered too.
+    /// Camera captures only check answers the student already gave.
+    func upload(_ item: PhotosPickerItem) async {
+        guard let data = try? await item.loadTransferable(type: Data.self),
+              let photo = UIImage(data: data) else {
+            if status != .reading { status = .error("Could not open that photo") }
+            return
+        }
+        // History keeps the picture in memory, so don't hold a 48 MP original.
+        check(photo.downscaled(maxEdge: ServerClient.maxImageEdge), origin: .gallery)
+    }
+
+    private func clearError() {
+        if errorText != nil { status = .waiting }
+    }
+
+    private func check(_ picture: UIImage?, origin: PhotoOrigin) {
         guard status != .reading else { return }
-        guard let frame = stream.image else {
-            status = .error("No live frame yet")
+        guard let frame = picture else {
+            status = .error("No picture from the camera yet")
             return
         }
         status = .reading
+        let shot = Capture(image: frame, date: Date())
+        history.insert(shot, at: 0)
+        var saveError: String?
+        do { try store.add(shot) } catch { saveError = "Not saved in History: \(error.localizedDescription)" }
+        Task {
+            // The gallery is still sliding away, and iOS drops a screen opened on
+            // top of that. The request below doesn't wait for this.
+            if origin == .gallery { try? await Task.sleep(for: .milliseconds(600)) }
+            presentedCapture = shot
+        }
         Task {
             do {
-                let text = try await ClaudeClient.analyze(image: frame)
-                let shot = Capture(image: frame, date: Date(), answer: text)
-                history.insert(shot, at: 0)
-                presentedCapture = shot
+                try await ServerClient.check(frame, origin: origin, settings: .current) { shot.update($0) }
+                shot.finish(error: nil)
                 status = .response
             } catch {
+                shot.finish(error: error.localizedDescription)
                 status = .error(error.localizedDescription)
             }
+            if saveError == nil {
+                do { try store.update(shot) } catch { saveError = "Not saved in History: \(error.localizedDescription)" }
+            }
+            if let saveError { shot.error = [shot.error, saveError].compactMap { $0 }.joined(separator: "\n") }
         }
+    }
+
+    /// Gets the material into Claude's cache while the student is still picking a photo.
+    func prepareUpload() {
+        guard status != .reading else { return }
+        Task { await CacheWarmer.shared.warm(.current) }
     }
 
     static func dayLabel(_ day: Date) -> String {

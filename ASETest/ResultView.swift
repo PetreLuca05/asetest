@@ -1,35 +1,173 @@
 import SwiftUI
 
-/// Claude's answer, shown full screen via a native .fullScreenCover.
-/// Native chrome: NavigationStack + inline title + a Done toolbar button.
+/// The answers, shown full screen as soon as a picture is sent and filled
+/// in while they arrive.
 struct ResultView: View {
-    let capture: Capture
+    @ObservedObject var capture: Capture
     @Environment(\.dismiss) private var dismiss
+    @State private var showsPreview = false
 
     var body: some View {
         NavigationStack {
             ScrollView {
-                VStack(alignment: .leading, spacing: 16) {
-                    Image(uiImage: capture.image)
-                        .resizable()
-                        .scaledToFit()
-                        .frame(maxWidth: .infinity)
-                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                VStack(alignment: .leading, spacing: 24) {
+                    // Kept small so the first answers are visible without scrolling.
+                    Button { showsPreview = true } label: {
+                        Image(uiImage: capture.image)
+                            .resizable()
+                            .scaledToFit()
+                            .frame(maxHeight: 140)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Show picture full screen")
+                    .frame(maxWidth: .infinity)
 
-                    Text(capture.answer)
-                        .font(.body)
-                        .textSelection(.enabled)
-                        .frame(maxWidth: .infinity, alignment: .leading)
+                    ForEach(capture.items) { item in
+                        AnswerRow(item: item)
+                    }
+
+                    if capture.isLoading {
+                        HStack(spacing: 10) {
+                            ProgressView()
+                            if capture.items.isEmpty {
+                                Text("Reading your test…").foregroundStyle(.secondary)
+                            }
+                        }
+                        .font(.subheadline)
+                    }
+                    if let error = capture.error {
+                        Label(error, systemImage: "exclamationmark.triangle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.red)
+                    }
                 }
                 .padding()
+                .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .navigationTitle("Claude")
+            .navigationTitle("Answers")
+            .fullScreenCover(isPresented: $showsPreview) { ImagePreview(image: capture.image) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
+        }
+    }
+}
+
+/// Question, answer, confidence. Tapping it shows where the answer comes from.
+private struct AnswerRow: View {
+    let item: AnswerItem
+    @State private var showsSource = false
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            Button {
+                withAnimation(.easeOut(duration: 0.2)) { showsSource.toggle() }
+            } label: {
+                VStack(alignment: .leading, spacing: 6) {
+                    Text(item.question)
+                        .font(.subheadline)
+                        .foregroundStyle(.secondary)
+                    answer
+                    if !details.isEmpty {
+                        Text(verbatim: details)
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                    }
+                }
+                .multilineTextAlignment(.leading)
+                .frame(maxWidth: .infinity, alignment: .leading)
+                .contentShape(Rectangle())
+            }
+            .buttonStyle(.plain)
+            .disabled(!hasSource)
+            .accessibilityHint(hasSource ? "Shows the source" : "")
+            .contextMenu {
+                Button("Copy answer", systemImage: "doc.on.doc") {
+                    UIPasteboard.general.string = item.answer
+                }
+            }
+            if showsSource, hasSource { source }
+        }
+    }
+
+    @ViewBuilder private var answer: some View {
+        switch item.label {
+        case .searching:
+            HStack(spacing: 8) {
+                ProgressView()
+                Text("Not in your material, looking elsewhere…").foregroundStyle(.secondary)
+            }
+            .font(.subheadline)
+        case .failed:
+            Text("No answer came back. Send the picture again.")
+                .font(.subheadline)
+                .foregroundStyle(.red)
+        case .material, .general, .web:
+            if !item.answer.isEmpty {
+                Text(item.answer).font(.title3.weight(.semibold))
+            }
+        }
+    }
+
+    private var details: String {
+        guard let confidence = item.confidence else { return "" }
+        let origin = switch item.label {
+        case .material: " · Material"
+        case .general:  " · General knowledge"
+        case .web:      " · Web"
+        case .searching, .failed: ""
+        }
+        return "\(confidence)% - confidence" + origin
+    }
+
+    private var hasSource: Bool {
+        switch item.label {
+        case .material:           return !item.answer.isEmpty && item.source.status != .none
+        case .general, .web:      return true
+        case .searching, .failed: return false
+        }
+    }
+
+    private var source: some View {
+        VStack(alignment: .leading, spacing: 6) {
+            switch item.label {
+            case .general:
+                Text("Not in your material. Answered from general knowledge, without a source.")
+            case .web:
+                ForEach(item.source.links ?? [], id: \.url) { link in
+                    if let url = URL(string: link.url) { Link(link.title, destination: url) }
+                }
+            default:
+                if let file = item.source.file, let page = item.source.page {
+                    Text(verbatim: "\(file), page \(page)").fontWeight(.semibold)
+                }
+                if let quote = item.source.quote, !quote.isEmpty {
+                    Text(verbatim: "„\(quote)”").italic().textSelection(.enabled)
+                }
+                status
+            }
+        }
+        .font(.footnote)
+        .padding(12)
+        .frame(maxWidth: .infinity, alignment: .leading)
+        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 12))
+    }
+
+    @ViewBuilder private var status: some View {
+        switch item.source.status {
+        case .checking:
+            Label("Checking source…", systemImage: "hourglass").foregroundStyle(.secondary)
+        case .verified:
+            Label("Verified: the quote is on this page", systemImage: "checkmark.seal.fill").foregroundStyle(.green)
+        case .unverified:
+            Label("Unverified: the quote wasn't found on this page", systemImage: "exclamationmark.triangle.fill")
+                .foregroundStyle(.orange)
+        case .none:
+            EmptyView()
         }
     }
 }

@@ -1,33 +1,42 @@
 # asetest
 
-iPhone app that shows a **live feed from a Wi-Fi pen camera** and sends frames
-to the **Claude API** to read/understand what the camera sees. Built in SwiftUI.
+iPhone app that checks tests against class material. It photographs a test sheet
+(Wi-Fi pen camera or phone camera) or takes one from the gallery, and a small
+Supabase server asks the **Claude API**, using the converted class PDFs. SwiftUI.
 
-## Three tabs
+## Tabs
 
-1. **Live** — the pen's live video full-screen with an on-screen **Capture**
-   button. Tap it → the current frame goes to Claude.
-2. **Volume** — a **status bar** at the top (Waiting for picture → Reading
-   picture → Response ready) and capture is triggered by a **hardware volume
-   button** (iOS 17.2+, via `AVCaptureEventInteraction`; works while the app is
-   foreground with the screen on).
-3. **History** — every capture, **foldered by day** (Today / Yesterday / date)
-   as collapsible native `DisclosureGroup`s in a `List`. Tap any shot to reopen
-   its answer.
+1. **Live** — the pen's live video. Take the picture with a **volume button** or
+   the shutter in the bottom **pill**, which also shows the status.
+2. **Debug** — try the app without the pen: take a picture with the phone camera
+   or upload one from the gallery. Lens buttons and torch, pinch to zoom, tap to
+   focus, hold to lock focus/exposure, drag up/down after a tap for brightness.
+   Camera Control works too (iOS 18+, iPhone 16 and later).
+3. **History** — every picture and its answers, kept on the phone and **foldered
+   by day**. Tap any shot to reopen its answer.
+4. **Memory** — which chapter to check against (or all), how long Claude keeps the
+   material ready (5 minutes or 1 hour), and the PDFs on the phone, for reading.
 
-Claude's answer opens as a **native full-screen view** (`.fullScreenCover` with
-a `NavigationStack` + Done button), not a floating card.
+The answers open full screen as soon as a picture is sent and fill in as they
+arrive: question, answer, then "95% - confidence" and where it comes from
+(material, general knowledge or web). Tap an answer for its file, page and quote.
+"Verified" means the server found the quote on that page.
 
-No system prompt is sent — just the image. Claude answers about the picture.
+Opening the gallery already loads the material into Claude's cache, so the wait
+overlaps with picking a photo. That load is billed even if no photo is picked.
+
+Gallery uploads are practice tests: every question gets answered, and questions the
+material doesn't cover go to general knowledge or web search. Camera pictures (pen
+or phone) only mark answers already given; blank questions stay blank.
 
 ## How it works in real life
 
 ```
-pen ──(its own Wi-Fi)──> iPhone ──(4G)──> Claude API ──> answer in the app
+pen ──(its own Wi-Fi)──> iPhone ──(4G)──> server ──> Claude API
 ```
 
 Join the pen's Wi-Fi for the video; iOS keeps 4G alive for the internet, so
-the Claude calls go out over cellular automatically. Keep **Wi-Fi Assist** on
+the server calls go out over cellular automatically. Keep **Wi-Fi Assist** on
 (Settings → Cellular).
 
 ## Setup
@@ -35,13 +44,28 @@ the Claude calls go out over cellular automatically. Keep **Wi-Fi Assist** on
 1. Open `ASETest.xcodeproj` in Xcode (15.2+).
 2. Select the **ASETest** target → Signing & Capabilities → pick your team.
    Change the bundle id if `com.petreluca.asetest` is taken.
-3. Open `ASETest/Config.swift` and set:
-   - `anthropicAPIKey` — your `sk-ant-...` key (fine for a personal build;
-     move it behind a Cloudflare Worker before sharing the app).
-   - `defaultStreamURL` — the pen's stream URL, found with the recon toolkit.
+3. In `ASETest/Config.swift`, set `defaultStreamURL` to the pen's stream URL, found
+   with the recon toolkit.
 4. Run on a real iPhone (volume-button capture doesn't work in the Simulator).
 
 > If `xcodegen` is your thing, `project.yml` regenerates the project cleanly.
+
+## Server
+
+`supabase/functions/check` on the Supabase project `asetest`. It holds the Claude key
+and the material. Secrets: `ANTHROPIC_API_KEY`, `APP_TOKEN`, and optionally
+`HOURLY_LIMIT` (30), `ANSWER_MODEL`, `WEB_TIMEOUT_SECONDS` (30).
+
+```bash
+(cd supabase/functions/check && deno test --allow-all)  # fake Claude, free
+python3 tools/server/app_token.py new                # make or rotate the app token
+python3 tools/server/app_token.py phone <device id>  # hand it to the app
+python3 tools/server/upload.py <converted folder>    # add or replace material
+```
+
+New PDFs: `tools/ingest/render.swift`, then `convert.py` (paid, needs
+`ANTHROPIC_API_KEY` in the environment), add them to `tools/eval/courses.py`, upload.
+`tools/eval/server.py` runs the 30 test questions through the server (paid).
 
 ## Getting the pen's stream URL
 
@@ -64,23 +88,30 @@ Nothing else changes.
 ```
 ASETest/
   ASETestApp.swift        app entry
-  RootView.swift          the 3-tab shell + full-screen result cover
-  LiveView.swift          tab 1: feed + capture button
-  VolumeView.swift        tab 2: status bar + volume trigger
+  RootView.swift          the tab shell + full-screen result cover
+  LiveView.swift          tab 1: pen feed, volume trigger, pill
+  DebugView.swift         tab 2: phone camera + gallery upload
   HistoryView.swift       tab 3: captures foldered by day (List/DisclosureGroup)
   ResultView.swift        full-screen answer (fullScreenCover content)
-  Capture.swift           Capture + HistoryGroup models
+  AnswerItem.swift        one question, answer, confidence and source
+  ImagePreview.swift      full-screen picture with zoom and panning
+  MemoryView.swift        tab 4: chapter, cache, class PDFs
+  MemoryStore.swift       stores the PDFs, enforces limits
+  Capture.swift           Capture + HistoryGroup models, saved history
   MJPEGStream.swift       MJPEG-over-HTTP reader -> UIImage
-  MJPEGView.swift         renders the feed
+  MJPEGView.swift         renders the pen feed
+  PhoneCamera.swift       iPhone back camera -> UIImage
+  PhoneCameraView.swift   phone feed, focus gestures, lens buttons
+  CameraControls.swift    zoom, focus, exposure, torch
   CaptureViewModel.swift  status machine, capture flow, history
   VolumeButtonCapture.swift  hardware volume button -> capture
-  ClaudeClient.swift      sends a frame to Claude (no system prompt)
-  Config.swift            API key, pen URL, model
+  ServerClient.swift      talks to the server, app token in the Keychain
+  Config.swift            server and pen URLs
 tools/                    recon / jailbreak scripts
 ```
 
 ## Status & limits
 
-- Volume capture needs iOS 17.2+ and the app in the foreground.
+- Volume capture needs the app in the foreground.
 - MJPEG assumed; RTSP needs the one-file swap above.
 - Closed-P2P pens fall back to screen-capturing `weihome` (see tools/README).

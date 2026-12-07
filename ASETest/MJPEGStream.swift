@@ -12,6 +12,12 @@ final class MJPEGStream: NSObject, ObservableObject, URLSessionDataDelegate {
     private var task: URLSessionDataTask?
     private var session: URLSession?
     private var buffer = Data()
+    private var bufferTask: URLSessionTask?   // whose bytes are in `buffer`
+    private let queue: OperationQueue = {
+        let q = OperationQueue()
+        q.maxConcurrentOperationCount = 1
+        return q
+    }()
     private let soi = Data([0xFF, 0xD8])
     private let eoi = Data([0xFF, 0xD9])
 
@@ -21,10 +27,9 @@ final class MJPEGStream: NSObject, ObservableObject, URLSessionDataDelegate {
             DispatchQueue.main.async { self.lastError = "Invalid pen URL" }
             return
         }
-        buffer.removeAll(keepingCapacity: true)
         let cfg = URLSessionConfiguration.default
         cfg.timeoutIntervalForRequest = 15
-        let s = URLSession(configuration: cfg, delegate: self, delegateQueue: nil)
+        let s = URLSession(configuration: cfg, delegate: self, delegateQueue: queue)
         session = s
         let t = s.dataTask(with: URLRequest(url: url))
         task = t
@@ -34,10 +39,19 @@ final class MJPEGStream: NSObject, ObservableObject, URLSessionDataDelegate {
     func stop() {
         task?.cancel(); task = nil
         session?.invalidateAndCancel(); session = nil
-        DispatchQueue.main.async { self.isConnected = false }
+        // Clear the last frame so a capture can't use a stale picture.
+        DispatchQueue.main.async {
+            self.isConnected = false
+            self.image = nil
+            self.lastError = nil
+        }
     }
 
     func urlSession(_ session: URLSession, dataTask: URLSessionDataTask, didReceive data: Data) {
+        if bufferTask !== dataTask {
+            buffer.removeAll(keepingCapacity: true)
+            bufferTask = dataTask
+        }
         buffer.append(data)
         while let startR = buffer.firstRange(of: soi) {
             let afterSOI = buffer.index(startR.lowerBound, offsetBy: 2,
@@ -47,6 +61,7 @@ final class MJPEGStream: NSObject, ObservableObject, URLSessionDataDelegate {
             buffer.removeSubrange(buffer.startIndex..<endR.upperBound)
             if let img = UIImage(data: frame) {
                 DispatchQueue.main.async {
+                    guard session === self.session else { return }
                     self.image = img
                     self.isConnected = true
                 }
@@ -58,6 +73,7 @@ final class MJPEGStream: NSObject, ObservableObject, URLSessionDataDelegate {
     func urlSession(_ session: URLSession, task: URLSessionTask, didCompleteWithError error: Error?) {
         if let error = error, (error as NSError).code != NSURLErrorCancelled {
             DispatchQueue.main.async {
+                guard session === self.session else { return }
                 self.lastError = error.localizedDescription
                 self.isConnected = false
             }

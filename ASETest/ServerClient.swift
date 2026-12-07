@@ -1,0 +1,187 @@
+import Security
+import UIKit
+
+/// Where a photo came from. The server answers practice tests from the gallery in
+/// full, and only marks the student's own answers on camera photos.
+enum PhotoOrigin: String {
+    case gallery, camera
+}
+
+/// What to check against, chosen in the Memory tab.
+struct CheckSettings: Equatable, Sendable {
+    static let chapterKey = "chapter"
+    static let cacheKey = "cache"
+
+    var chapter: String   // empty = all chapters
+    var cache: String     // "5m" or "1h"
+
+    static var current: CheckSettings {
+        let defaults = UserDefaults.standard
+        return CheckSettings(chapter: defaults.string(forKey: chapterKey) ?? "",
+                             cache: defaults.string(forKey: cacheKey) ?? "5m")
+    }
+}
+
+struct Chapter: Decodable, Identifiable {
+    let chapter: String
+    let files: Int
+    let pages: Int
+    var id: String { chapter }
+}
+
+/// Sends photos to the app's server and hands over the answers as they arrive.
+enum ServerClient {
+
+    struct ServerError: LocalizedError {
+        let message: String
+        var errorDescription: String? { message }
+    }
+
+    /// The longest edge the model reads at full detail.
+    static let maxImageEdge: CGFloat = 2576
+
+    static func chapters() async throws -> [Chapter] {
+        let (data, response) = try await URLSession.shared.data(for: request("chapters", method: "GET"))
+        try verify(response, body: data)
+        return try JSONDecoder().decode([Chapter].self, from: data)
+    }
+
+    /// Loads the material into Claude's cache without answering anything.
+    static func warm(_ settings: CheckSettings) async throws {
+        let (data, response) = try await URLSession.shared.data(for: request("warm", settings: settings))
+        try verify(response, body: data)
+    }
+
+    /// Every item arrives several times, each time more complete than before.
+    static func check(_ image: UIImage, origin: PhotoOrigin, settings: CheckSettings,
+                      onItem: @MainActor (AnswerItem) -> Void) async throws {
+        guard let jpeg = image.downscaled(maxEdge: maxImageEdge).jpegData(compressionQuality: 0.8) else {
+            throw ServerError(message: "Could not encode image")
+        }
+        var req = try request("", settings: settings, origin: origin)
+        req.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
+        req.httpBody = jpeg
+
+        // Sending the check alongside a warm-up would read, and bill, the material twice.
+        await CacheWarmer.shared.wait()
+        let (bytes, response) = try await URLSession.shared.bytes(for: req)
+        if (response as? HTTPURLResponse)?.statusCode != 200 {
+            var body = Data()
+            for try await byte in bytes { body.append(byte) }
+            try verify(response, body: body)
+        }
+
+        struct Event: Decodable { let type: String; let message: String? }
+        var problem: String?
+        var isFinished = false
+        for try await line in bytes.lines where line.hasPrefix("data:") {
+            let data = Data(line.dropFirst(5).utf8)
+            let event = try JSONDecoder().decode(Event.self, from: data)
+            switch event.type {
+            case "item":  await onItem(try JSONDecoder().decode(AnswerItem.self, from: data))
+            case "error": problem = event.message ?? "The server had a problem"
+            case "done":  isFinished = true
+            default:      break
+            }
+        }
+        if let problem { throw ServerError(message: problem) }
+        guard isFinished else {
+            throw ServerError(message: "The connection dropped before the answers were finished")
+        }
+        await CacheWarmer.shared.markUsed(settings)
+    }
+
+    private static func request(_ path: String, method: String = "POST", settings: CheckSettings? = nil,
+                                origin: PhotoOrigin? = nil) throws -> URLRequest {
+        guard let token = AppToken.read() else {
+            throw ServerError(message: "No app token on this phone. Run tools/server/app_token.py on the Mac")
+        }
+        var url = path.isEmpty ? Config.serverURL : Config.serverURL.appending(path: path)
+        if let settings {
+            url.append(queryItems: [.init(name: "chapter", value: settings.chapter),
+                                    .init(name: "cache", value: settings.cache)])
+        }
+        if let origin { url.append(queryItems: [.init(name: "origin", value: origin.rawValue)]) }
+        var req = URLRequest(url: url)
+        req.httpMethod = method
+        req.timeoutInterval = 150
+        req.setValue(token, forHTTPHeaderField: "x-app-token")
+        return req
+    }
+
+    private static func verify(_ response: URLResponse, body: Data) throws {
+        let status = (response as? HTTPURLResponse)?.statusCode ?? 0
+        guard status != 200 else { return }
+        let json = try? JSONSerialization.jsonObject(with: body) as? [String: Any]
+        throw ServerError(message: json?["error"] as? String ?? "Server error \(status)")
+    }
+}
+
+/// Loads the material into Claude's cache while a photo is being picked, unless it
+/// is still there from the last check.
+actor CacheWarmer {
+    static let shared = CacheWarmer()
+
+    private var warmSettings: CheckSettings?
+    private var warmUntil = Date.distantPast
+    private var warming: Task<Void, Never>?
+
+    func warm(_ settings: CheckSettings) {
+        guard warming == nil, settings != warmSettings || Date() > warmUntil else { return }
+        warming = Task {
+            // If this fails, the real check reports the problem.
+            if (try? await ServerClient.warm(settings)) != nil { markUsed(settings) }
+            warming = nil
+        }
+    }
+
+    func wait() async { await warming?.value }
+
+    func markUsed(_ settings: CheckSettings) {
+        warmSettings = settings
+        warmUntil = Date().addingTimeInterval(settings.cache == "1h" ? 59 * 60 : 4 * 60)   // a minute's margin
+    }
+}
+
+/// The secret that lets this phone use the server. tools/server/app_token.py on the
+/// Mac hands it over at launch; after that it only lives in the Keychain.
+enum AppToken {
+    private static let item: [CFString: Any] = [
+        kSecClass: kSecClassGenericPassword,
+        kSecAttrService: "app-token"
+    ]
+
+    static func saveFromLaunch() {
+        guard let token = ProcessInfo.processInfo.environment["APP_TOKEN"], !token.isEmpty else { return }
+        SecItemDelete(item as CFDictionary)
+        var new = item
+        new[kSecValueData] = Data(token.utf8)
+        new[kSecAttrAccessible] = kSecAttrAccessibleAfterFirstUnlockThisDeviceOnly
+        let status = SecItemAdd(new as CFDictionary, nil)
+        if status != errSecSuccess { print("Saving the app token failed: \(status)") }
+    }
+
+    static func read() -> String? {
+        var query = item
+        query[kSecReturnData] = true
+        var found: CFTypeRef?
+        guard SecItemCopyMatching(query as CFDictionary, &found) == errSecSuccess,
+              let data = found as? Data else { return nil }
+        return String(data: data, encoding: .utf8)
+    }
+}
+
+extension UIImage {
+    /// Shrinks the long edge to keep uploads small & fast over 4G.
+    func downscaled(maxEdge: CGFloat) -> UIImage {
+        let longest = max(size.width, size.height)
+        guard longest > maxEdge || imageOrientation != .up else { return self }
+        let scale = min(1, maxEdge / longest)
+        let newSize = CGSize(width: size.width * scale, height: size.height * scale)
+        let format = UIGraphicsImageRendererFormat()
+        format.scale = 1   // sizes are pixels, not 3x screen points
+        return UIGraphicsImageRenderer(size: newSize, format: format).image { _ in
+            self.draw(in: CGRect(origin: .zero, size: newSize))
+        }
+    }
+}

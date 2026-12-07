@@ -9,3 +9,10 @@ DerivedData/
 
 # Secrets — if you move your key out of Config.swift
 Secrets.swift
+
+# Supabase CLI
+supabase/.temp/
+supabase/.env*
+
+# Python
+__pycache__/

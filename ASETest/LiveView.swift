@@ -1,39 +1,101 @@
 import SwiftUI
 
-/// Mode 1 — live feed with an on-screen Capture button.
+/// The pen's live feed. Take the picture with a volume button or the pill.
 /// The answer opens full screen (see RootView's .fullScreenCover).
 struct LiveView: View {
     @ObservedObject var vm: CaptureViewModel
+    @State private var toast: Toast?
+
+    private struct Toast: Equatable {
+        let id = UUID()   // a repeat press restarts the timer
+        let text: String
+        let icon: String
+    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             MJPEGView(stream: vm.stream)
                 .ignoresSafeArea()
-
             VStack(spacing: 12) {
-                if let err = vm.errorText {
-                    Text(err)
-                        .font(.footnote)
+                if let toast {
+                    Label(toast.text, systemImage: toast.icon)
+                        .font(.subheadline.weight(.medium))
                         .foregroundStyle(.white)
-                        .padding(10)
-                        .background(.red.opacity(0.75), in: Capsule())
+                        .padding(.horizontal, 16)
+                        .padding(.vertical, 10)
+                        .background(.ultraThinMaterial, in: Capsule())
+                        .allowsHitTesting(false)
+                        .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
-                if vm.status == .reading {
-                    ProgressView().tint(.white)
-                }
-                Button(action: vm.capture) {
-                    Text(vm.status == .reading ? "Reading…" : "Capture")
-                        .font(.headline)
-                        .frame(maxWidth: .infinity)
-                        .padding()
-                        .background(.white, in: Capsule())
-                        .foregroundStyle(.black)
-                }
-                .disabled(vm.status == .reading)
-                .padding(.horizontal)
-                .padding(.bottom, 24)
+                pill
             }
+            .padding(.horizontal)
+            .padding(.bottom, 16)
         }
         .background(Color.black)
+        // Invisible host for the hardware buttons.
+        .overlay(VolumeButtonCapture { volumePressed() }.allowsHitTesting(false))
+        .animation(.easeOut(duration: 0.2), value: toast)
+        .task(id: toast) {
+            guard toast != nil else { return }
+            try? await Task.sleep(for: .seconds(2))
+            if !Task.isCancelled { toast = nil }
+        }
+        .onAppear { vm.startPen() }
+        .onDisappear { vm.stopPen() }
+    }
+
+    private var pill: some View {
+        HStack(spacing: 12) {
+            Circle().fill(dotColor).frame(width: 10, height: 10)
+            VStack(alignment: .leading, spacing: 2) {
+                Text(vm.status.label)
+                    .font(.subheadline.weight(.semibold))
+                    .lineLimit(2)
+                Label("Press a volume button or tap", systemImage: "speaker.wave.2.fill")
+                    .font(.caption)
+                    .foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+            Button(action: vm.capturePen) {
+                ZStack {
+                    Circle().stroke(.white, lineWidth: 3)
+                    if vm.status == .reading {
+                        ProgressView().tint(.white)
+                    } else {
+                        Circle().fill(.white).padding(5)
+                    }
+                }
+                .frame(width: 52, height: 52)
+            }
+            .disabled(vm.status == .reading)
+            .accessibilityLabel("Take picture")
+        }
+        .foregroundStyle(.white)
+        .padding(.leading, 20)
+        .padding(.trailing, 8)
+        .padding(.vertical, 8)
+        .background(.ultraThinMaterial, in: Capsule())
+    }
+
+    private var dotColor: Color {
+        switch vm.status {
+        case .waiting:  return .yellow
+        case .reading:  return .blue
+        case .response: return .green
+        case .error:    return .red
+        }
+    }
+
+    private func volumePressed() {
+        if vm.status == .reading {
+            toast = Toast(text: "Still reading the last picture", icon: "hourglass")
+            return
+        }
+        vm.capturePen()
+        // Moves to .reading only if there was something to send.
+        toast = vm.status == .reading
+            ? Toast(text: "Picture captured", icon: "checkmark.circle.fill")
+            : Toast(text: vm.errorText ?? "Nothing captured", icon: "exclamationmark.triangle.fill")
     }
 }
