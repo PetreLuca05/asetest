@@ -27,23 +27,44 @@ Deno.test("a source is verified if the quote is on the named page", () => {
   const [one, , three] = parse(TEXT, true);
   assertEquals(check(one.source, documents).status, "verified");
   assertEquals(check(one.source, documents).file, "CURSUL 12");
-  assertEquals(check({ file: "CURSUL 12", page: 2, quote: "sa fi fost acceptate in prealabil" }, documents).status, "unverified");
+  assertEquals(check({ file: "CURSUL 12", page: 2, quote: "sa fi fost acceptate in prealabil" }, documents).page, 1);
   assertEquals(check({ ...three.source!, page: 2 }, documents).status, "verified");
   assertEquals(check({ ...one.source!, quote: "de" }, documents).status, "unverified");
   assertEquals(check(null, documents).status, "unverified");
 });
 
-Deno.test("a wrong page is corrected only by an exact quote in the same file", () => {
+Deno.test("a wrong page is corrected by the same words and numbers in the same file", () => {
   const quote = "Titlurile se scontează la bancă";
-  const pages = ["x", `a ${quote} b`, "x", "x", "x", "x", `Titlurile se\n scontează  la bancă`, "scurt 12"];
+  const pages = ["x", `a ${quote} b`, "x", "x", "x", "x", "**Titlurile** se\n scontează, la „bancă”", "scurt 12"];
   const docs = [{ file: "A.pdf", pages }, { file: "B.pdf", pages: ["x", "x", "Doar în fișierul B se află asta"] }];
-  const on = (page: number, q = quote) => check({ file: "A", page, quote: q }, docs);
-  assertEquals([on(3).status, on(3).page], ["verified", 2]);
-  assertEquals([on(6).status, on(6).page], ["verified", 7]);   // closest, line breaks ignored
-  assertEquals([on(99).status, on(99).page], ["verified", 7]);
-  assertEquals([on(3, "titlurile se sconteaza la banca").status, on(3, "titlurile se sconteaza la banca").page], ["unverified", 3]);
-  assertEquals(on(3, "scurt 12").status, "unverified");
-  assertEquals(on(3, "Doar în fișierul B se află asta").status, "unverified");
+  const on = (page: number, q = quote) => { const c = check({ file: "A", page, quote: q }, docs); return [c.status, c.page]; };
+  assertEquals(on(3), ["verified", 2]);
+  assertEquals(on(6), ["verified", 7]);   // the closest one
+  assertEquals(on(3, "Titlurile se sconteaza la banca"), ["verified", 2]);
+  assertEquals(on(3, "Titlurile la bancă se scontează"), ["unverified", 3]);
+  assertEquals(on(3, "Titlurile se scontează bancă"), ["unverified", 3]);
+  assertEquals(on(3, "itlurile se scontează la bancă"), ["unverified", 3]);
+  assertEquals(on(3, "scurt 12"), ["unverified", 3]);
+  assertEquals(on(3, "Doar în fișierul B se află asta"), ["unverified", 3]);
+});
+
+Deno.test("numbers must match exactly when a page is corrected", () => {
+  const same = (a: string, b: string) =>
+    check({ file: "A", page: 1, quote: `Valoarea totală este ${a}` }, [{ file: "A.pdf", pages: ["x", `| Valoarea totală | este | ${b} |`] }]).status === "verified";
+  for (const [a, b] of [["19.228", "**19.228**"], ["5%", "5 %"], ["40-45 %", "40–45%"], ["-5", "−5"], ["5 %", "5 \\%"]]) assert(same(a, b), `${a} ${b}`);
+  for (const [a, b] of [["19.228", "19,228"], ["19.228", "19228"], ["5", "5%"], ["5%", "5"], ["5", "-5"], ["-5", "5"], ["5", "15"], ["5", "5.5"], ["5", "5,0"], ["40-45", "40 45"], ["5%", "5‰"]]) {
+    assert(!same(a, b), `${a} ${b}`);
+  }
+});
+
+Deno.test("a wrong file name is corrected only if one file has the quote", () => {
+  const quote = "un document de tranzit T1 pentru mărfuri";
+  const docs = [{ file: "CURSURILE 8-9.pdf", pages: ["x", quote] }, { file: "CURS VAMA 1.pdf", pages: ["x"] }];
+  const c = check({ file: "CURSUL 8-9", page: 1, quote }, docs);
+  assertEquals([c.status, c.file, c.page], ["verified", "CURSURILE 8-9", 2]);
+  docs[1].pages.push(quote);
+  assertEquals(check({ file: "CURSUL 8-9", page: 1, quote }, docs).status, "unverified");
+  assertEquals(check({ file: "CURSUL 8-9", page: 1, quote: "altceva care nu există" }, docs).status, "unverified");
 });
 
 Deno.test("half-written text never shows markers, OUTSIDE or half a number", () => {
@@ -57,6 +78,8 @@ Deno.test("half-written text never shows markers, OUTSIDE or half a number", () 
 
 Deno.test("the cached part is byte-identical", () => {
   assertEquals(JSON.stringify(documentBlocks(documents, "5m")), JSON.stringify(documentBlocks(structuredClone(documents), "5m")));
+  assertEquals(documentBlocks(documents, "5m")[1].source.content[0].text, "[pagina 1]\nx");
+  assertEquals(documentBlocks(documents, "5m", "both")[1].source.content[0].text, "[pagina 1]\nx\n[sfârșit pagina 1]\n");
 });
 
 // deno-lint-ignore no-explicit-any

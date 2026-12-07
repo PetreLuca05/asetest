@@ -67,27 +67,42 @@ export function findFile(name: string, documents: Document[]): Document | undefi
       .sort((a, b) => plain(b.file).length - plain(a.file).length)[0];
 }
 
-/** The same characters, ignoring only spaces and line breaks. */
-const exact = (s: string) => s.normalize("NFC").replace(/\s+/gu, "");
+/**
+ * The words, numbers and meaningful symbols in order, without accents, formatting
+ * and punctuation. A number keeps its separators, minus and percent sign, so
+ * 19.228, 19,228, -5 and 5% all stay different.
+ */
+export function words(s: string): string[] {
+  return s.replace(/<\/?[a-z][^>]*>/gi, " ").normalize("NFD").replace(/\p{M}/gu, "")
+    .replace(/[\u2010-\u2015\u2212]/g, "-").replace(/\\(?=[%\s])/g, "")
+    .match(/(?:(?<![\p{L}\p{N}])-)?\p{Nd}+(?:[.,:/-]\p{Nd}+)*(?:\s*[%‰])?|\p{L}+|\p{No}|[%‰€£+<>=±≤≥≠×÷]/gu)
+    ?.map((w) => w.replace(/\s+/g, "")) ?? [];
+}
 
 /** Shorter quotes (in characters, without spaces) could be on a page by chance. */
-const MIN_EXACT = 15;
+const MIN_QUOTE = 15;
 
-/** Every page with the exact quote; the one closest to the named page, or 0. */
+/** The page with the quote's words in the same order, closest to the named one, or 0. */
 function findPage(source: Named, pages: string[]): number {
-  const quote = exact(source.quote);
-  if (quote.length < MIN_EXACT) return 0;
-  return pages.flatMap((text, i) => exact(text).includes(quote) ? [i + 1] : [])
+  const quote = words(source.quote);
+  if (quote.join("").length < MIN_QUOTE) return 0;
+  const wanted = ` ${quote.join(" ")} `;
+  return pages.flatMap((text, i) => ` ${words(text).join(" ")} `.includes(wanted) ? [i + 1] : [])
     .sort((a, b) => Math.abs(a - source.page) - Math.abs(b - source.page))[0] ?? 0;
 }
 
 /**
  * Is the quote really on that page of the stored Markdown? Claude often names the
- * page next to the right one, so an exact quote elsewhere in the file corrects it.
+ * page next to the right one, so the same words elsewhere in the file correct it.
+ * A file name that doesn't exist is corrected if only one file has the quote.
  */
 export function check(source: Named | null, documents: Document[]) {
   if (!source) return { status: "unverified" as const, file: null, page: null, quote: null };
-  const document = findFile(source.file, documents);
+  let document = findFile(source.file, documents);
+  if (!document) {
+    const having = documents.filter((d) => findPage(source, d.pages));
+    if (having.length === 1) document = having[0];
+  }
   const page = document?.pages[source.page - 1];
   // "..." may skip words, but every part must be on the page.
   const parts = source.quote.split(/\.{3}|…/).map(plain).filter(Boolean);

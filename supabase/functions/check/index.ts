@@ -98,6 +98,7 @@ Deno.serve(async (req) => {
           await answer(client, settings, {
             image: encodeBase64(photo), mediaType: photo[0] === 0xff ? "image/jpeg" : "image/png",
             origin: origin as Origin, cache: cache as Cache, documents,
+            labels: url.searchParams.get("labels") === "both" ? "both" : "start",   // only for the label test
           }, (event) => write(`data: ${JSON.stringify(event)}\n\n`), gone.signal);
         } catch (e) {
           console.error(e);

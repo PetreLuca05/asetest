@@ -5,6 +5,8 @@
 export type Document = { file: string; pages: string[] };
 export type Origin = "gallery" | "camera";
 export type Cache = "5m" | "1h";
+/** Page markers at the start only, or at both ends. "both" is being tested. */
+export type Labels = "start" | "both";
 
 const LINES = `Q: the question with its number, as written on the sheet, without the options
 A: the answer and nothing else. For multiple choice, the option letter and its text. When several options can be selected, every right one, each on its own line.
@@ -20,7 +22,7 @@ If the documents don't settle a question, write OUTSIDE as its answer and leave 
 Write every question, in order, as these lines, with a blank line between questions:
 
 ${LINES}
-S: the title of the document that settles it | the page number from its [pagina N] marker | a short exact quote from that page, 5 to 20 words on one line, copied character by character. For a table, quote the cells of one row.
+S: the title of the document that settles it | the page number from its [pagina N] marker | a short exact quote from that page, 5 to 20 words on one line, copied character by character. It must be one continuous passage: never join separate sentences, bullet points or table rows, and never skip words. If no single passage says everything, quote the one that supports the answer best. For a table, quote neighbouring cells of one row.
 
 ${RULES}
 
@@ -28,7 +30,7 @@ If the picture has no test questions, say that in one sentence and stop.`;
 
 export const FALLBACK = `You help a Romanian student with one question from a test. Their course material doesn't cover it.
 
-First decide whether the right answer could be different in another year: tax and interest rates, laws and regulations, prices, fees and thresholds, statistics, dates and deadlines, members of an organisation, office holders. If it could, you must use web_search before answering, even when you are sure you know it: your knowledge may be out of date, and the student needs a source link. Prefer official sources. Also search whenever you aren't certain. Answer from general knowledge only when the answer doesn't change, such as a definition, a concept or a past event.
+First decide whether the right answer could be different in another year: tax and interest rates, laws and regulations, prices, fees and thresholds, statistics, dates and deadlines, members of an organisation, office holders. If it could, you must use web_search before answering, even when you are sure you know it: your knowledge may be out of date, and the student needs a source link. For tax rates and laws, look for an official source and cite it: a government, tax authority or EU site, or the official journal. Use guides, news, commercial sites or Wikipedia only if the search finds no official page with the answer. Also search whenever you aren't certain. Answer from general knowledge only when the answer doesn't change, such as a definition, a concept or a past event.
 
 If web_search isn't available or fails, use your general knowledge. Always give an answer, even if you are unsure; show doubt only through the confidence. Finish with only these lines:
 
@@ -54,13 +56,16 @@ export function fallbackRequest(origin: Origin, question: string): string {
 }
 
 /** The documents as Claude gets them: one block per page, cached after the last one. */
-export function documentBlocks(documents: Document[], cache: Cache) {
+export function documentBlocks(documents: Document[], cache: Cache, labels: Labels = "start") {
   return documents.map((d, i) => ({
     type: "document" as const,
     title: title(d.file),
     source: {
       type: "content" as const,
-      content: d.pages.map((text, p) => ({ type: "text" as const, text: `[pagina ${p + 1}]\n${text}` })),
+      content: d.pages.map((text, p) => ({
+        type: "text" as const,
+        text: `[pagina ${p + 1}]\n${text}` + (labels === "both" ? `\n[sfârșit pagina ${p + 1}]\n` : ""),
+      })),
     },
     ...(i === documents.length - 1 ? { cache_control: { type: "ephemeral" as const, ttl: cache } } : {}),
   }));

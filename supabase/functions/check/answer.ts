@@ -1,9 +1,9 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { type Cache, type Document, documentBlocks, FALLBACK, fallbackRequest, type Origin, request, SYSTEM } from "./prompt.ts";
+import { type Cache, type Document, documentBlocks, FALLBACK, fallbackRequest, type Labels, type Origin, request, SYSTEM } from "./prompt.ts";
 import { check, parse, type Parsed } from "./parse.ts";
 
 export type Settings = { model: string; webTimeoutMs: number };
-export type Job = { image: string; mediaType: "image/jpeg" | "image/png"; origin: Origin; cache: Cache; documents: Document[] };
+export type Job = { image: string; mediaType: "image/jpeg" | "image/png"; origin: Origin; cache: Cache; documents: Document[]; labels?: Labels };
 /** label: where the answer comes from. "searching" = not in the material, fallback still running. */
 export type Item = {
   type: "item";
@@ -13,6 +13,8 @@ export type Item = {
   confidence: number | null;
   label: "material" | "searching" | "general" | "web" | "failed";
   source: { status: "checking" | "verified" | "unverified" | "none"; file?: string | null; page?: number | null; quote?: string | null; links?: { title: string; url: string }[] };
+  /** The file and page as Claude wrote them, before any correction. */
+  named?: { file: string; page: number };
 };
 type Emit = (event: Record<string, unknown>) => void;
 
@@ -92,7 +94,8 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
         : item.source || item.done
         ? check(item.source, job.documents)
         : { status: "checking" };
-      send({ type: "item", id, question: item.question, answer: item.answer, confidence: item.confidence, label: "material", source });
+      send({ type: "item", id, question: item.question, answer: item.answer, confidence: item.confidence, label: "material", source,
+        ...(item.source ? { named: { file: item.source.file, page: item.source.page } } : {}) });
     });
 
   try {
@@ -102,7 +105,7 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
       stream: true,
       messages: [{
         role: "user",
-        content: [...documentBlocks(job.documents, job.cache), picture(job), { type: "text", text: request(job.origin) }],
+        content: [...documentBlocks(job.documents, job.cache, job.labels), picture(job), { type: "text", text: request(job.origin) }],
       }],
     }, { signal });
     // deno-lint-ignore no-explicit-any
