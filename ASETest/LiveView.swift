@@ -41,8 +41,7 @@ struct LiveView: View {
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { toast = nil }
         }
-        .onAppear { vm.startPen() }
-        .onDisappear { vm.stopPen() }
+        .whileOnScreen(start: vm.startPen, stop: vm.stopPen)
     }
 
     private var pill: some View {

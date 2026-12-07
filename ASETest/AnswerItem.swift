@@ -25,4 +25,13 @@ struct AnswerItem: Codable, Identifiable, Equatable {
     let confidence: Int?
     var label: Label
     let source: Source
+
+    /// Nothing more will change about this one.
+    var isComplete: Bool {
+        switch label {
+        case .searching:           return false
+        case .material:            return source.status != .checking && !answer.isEmpty
+        case .general, .web, .failed: return true
+        }
+    }
 }

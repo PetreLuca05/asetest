@@ -4,6 +4,8 @@ import SwiftUI
 /// in while they arrive.
 struct ResultView: View {
     @ObservedObject var capture: Capture
+    let canRetry: Bool
+    let onRetry: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var showsPreview = false
 
@@ -36,10 +38,25 @@ struct ResultView: View {
                         }
                         .font(.subheadline)
                     }
+                    if capture.isInterrupted {
+                        Label("Interrupted before all answers were ready", systemImage: "pause.circle.fill")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                    }
                     if let error = capture.error {
                         Label(error, systemImage: "exclamationmark.triangle.fill")
                             .font(.subheadline)
                             .foregroundStyle(.red)
+                    }
+                    if !capture.isLoading, capture.isInterrupted || capture.error != nil {
+                        VStack(alignment: .leading, spacing: 6) {
+                            Button("Retry", systemImage: "arrow.clockwise", action: onRetry)
+                                .buttonStyle(.borderedProminent)
+                                .disabled(!canRetry)
+                            Text("Sends the picture again and is charged as a new check.")
+                                .font(.footnote)
+                                .foregroundStyle(.secondary)
+                        }
                     }
                 }
                 .padding()

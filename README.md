@@ -29,6 +29,12 @@ Gallery uploads are practice tests: every question gets answered, and questions 
 material doesn't cover go to general knowledge or web search. Camera pictures (pen
 or phone) only mark answers already given; blank questions stay blank.
 
+Leaving the app or locking the phone doesn't stop a check: iOS gives it about half a
+minute to finish, and a notification says "Check finished" or "Check failed", without
+answers. If the time runs out or the app is closed, History shows the check as
+interrupted with a Retry button. Nothing is ever resent automatically, because every
+try is charged. The cameras stop in the background and reconnect on return.
+
 ## How it works in real life
 
 ```
@@ -105,6 +111,7 @@ ASETest/
   CameraControls.swift    zoom, focus, exposure, torch
   CaptureViewModel.swift  status machine, capture flow, history
   VolumeButtonCapture.swift  hardware volume button -> capture
+  Background.swift        background time, notifications, camera pausing
   ServerClient.swift      talks to the server, app token in the Keychain
   Config.swift            server and pen URLs
 tools/                    recon / jailbreak scripts

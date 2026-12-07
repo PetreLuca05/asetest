@@ -2,13 +2,19 @@ import SwiftUI
 
 struct RootView: View {
     @StateObject private var vm = CaptureViewModel()
+    @ObservedObject private var notifier = Notifier.shared
 
     var body: some View {
         tabs
         .preferredColorScheme(.dark)
         // Native full-screen presentation for Claude's answer.
         .fullScreenCover(item: $vm.presentedCapture) { capture in
-            ResultView(capture: capture)
+            ResultView(capture: capture, canRetry: vm.status != .reading) { vm.retry(capture) }
+        }
+        .onChange(of: notifier.openedID, initial: true) { _, id in
+            guard let id else { return }
+            notifier.openedID = nil
+            vm.open(id)
         }
     }
 

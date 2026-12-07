@@ -55,7 +55,6 @@ struct DebugView: View {
             pickedPhoto = nil   // so the same photo can be picked again
             Task { await vm.upload(item) }
         }
-        .onAppear { vm.startPhone() }
-        .onDisappear { vm.stopPhone() }
+        .whileOnScreen(start: vm.startPhone, stop: vm.stopPhone)
     }
 }

@@ -42,7 +42,7 @@ private struct HistoryRow: View {
     @ObservedObject var capture: Capture
 
     private var title: String {
-        capture.items.first?.question ?? capture.error ?? (capture.isLoading ? "Reading your test…" : "No questions found")
+        capture.items.first?.question ?? capture.error ?? (capture.isLoading ? "Reading your test…" : "No answers yet")
     }
 
     var body: some View {
@@ -57,9 +57,16 @@ private struct HistoryRow: View {
                 Text(title)
                     .font(.subheadline)
                     .lineLimit(2)
-                Text(capture.date, style: .time)
-                    .font(.caption)
-                    .foregroundStyle(.secondary)
+                HStack(spacing: 6) {
+                    Text(capture.date, style: .time)
+                    if capture.isLoading {
+                        Text("· In progress")
+                    } else if capture.isInterrupted {
+                        Text("· Interrupted").foregroundStyle(.orange)
+                    }
+                }
+                .font(.caption)
+                .foregroundStyle(.secondary)
             }
             Spacer()
             Image(systemName: "chevron.right")

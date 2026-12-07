@@ -53,7 +53,7 @@ final class CaptureViewModel: ObservableObject {
         }
     }
 
-    // Each camera runs only while its tab is on screen.
+    // Each camera runs only while its tab is on screen and the app is in the foreground.
     func startPen() {
         clearError()
         stream.start(urlString: Config.defaultStreamURL)
@@ -91,30 +91,80 @@ final class CaptureViewModel: ObservableObject {
             status = .error("No picture from the camera yet")
             return
         }
-        status = .reading
-        let shot = Capture(image: frame, date: Date())
+        let shot = Capture(image: frame, date: Date(), origin: origin)
         history.insert(shot, at: 0)
-        var saveError: String?
-        do { try store.add(shot) } catch { saveError = "Not saved in History: \(error.localizedDescription)" }
         Task {
             // The gallery is still sliding away, and iOS drops a screen opened on
             // top of that. The request below doesn't wait for this.
             if origin == .gallery { try? await Task.sleep(for: .milliseconds(600)) }
             presentedCapture = shot
         }
-        Task {
-            do {
-                try await ServerClient.check(frame, origin: origin, settings: .current) { shot.update($0) }
-                shot.finish(error: nil)
-                status = .response
-            } catch {
-                shot.finish(error: error.localizedDescription)
-                status = .error(error.localizedDescription)
-            }
+        send(shot) { try $0.add(shot) }
+    }
+
+    /// Only ever called by the Retry button: every try is charged.
+    func retry(_ shot: Capture) {
+        guard status != .reading else { return }
+        send(shot) { try $0.update(shot) }
+    }
+
+    /// Opens a capture whose notification was tapped.
+    func open(_ id: UUID) {
+        if let shot = history.first(where: { $0.id == id }) { presentedCapture = shot }
+    }
+
+    /// Sends the picture, and keeps going for as long as iOS allows if the app
+    /// leaves the screen.
+    private func send(_ shot: Capture, save: (HistoryStore) throws -> Void) {
+        status = .reading
+        shot.begin()
+        var saveError: String?
+        do { try save(store) } catch { saveError = error.localizedDescription }
+
+        let time = BackgroundTime()
+        var isOver = false
+        var request: Task<Void, Never>?
+
+        // Whichever comes first ends the check: the server, an error, or iOS.
+        func end(error: String? = nil, isInterrupted: Bool = false) {
+            guard !isOver else { return }
+            isOver = true
+            shot.finish(error: error, isInterrupted: isInterrupted)
             if saveError == nil {
-                do { try store.update(shot) } catch { saveError = "Not saved in History: \(error.localizedDescription)" }
+                do { try store.update(shot) } catch { saveError = error.localizedDescription }
             }
-            if let saveError { shot.error = [shot.error, saveError].compactMap { $0 }.joined(separator: "\n") }
+            if let saveError {
+                shot.error = [error, "Not saved in History: \(saveError)"].compactMap { $0 }.joined(separator: "\n")
+            }
+            if isInterrupted {
+                status = .error("The check was interrupted")
+            } else {
+                status = error.map { .error($0) } ?? .response
+            }
+            guard UIApplication.shared.applicationState == .background else { return time.end() }
+            let text = error == nil && !isInterrupted ? "Check finished" : "Check failed"
+            Notifier.shared.post(text, for: shot.id) { time.end() }
+            // In case iOS never confirms the notification.
+            DispatchQueue.main.asyncAfter(deadline: .now() + 2) { time.end() }
+        }
+
+        time.begin {
+            end(isInterrupted: true)
+            request?.cancel()
+        }
+        Notifier.shared.askPermission()
+        request = Task {
+            do {
+                try await ServerClient.check(shot.image, origin: shot.origin, settings: .current) { item in
+                    guard !isOver else { return }
+                    shot.update(item)
+                    // Keeps what is ready even if the app gets closed. end() reports errors.
+                    if item.isComplete { try? self.store.update(shot) }
+                }
+                end()
+            } catch {
+                end(error: error.localizedDescription)
+            }
         }
     }
 

@@ -3,7 +3,7 @@ import UIKit
 
 /// Where a photo came from. The server answers practice tests from the gallery in
 /// full, and only marks the student's own answers on camera photos.
-enum PhotoOrigin: String {
+enum PhotoOrigin: String, Codable {
     case gallery, camera
 }
 
