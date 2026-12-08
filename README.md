@@ -6,15 +6,16 @@ Supabase server asks the **Claude API**, using the converted class PDFs. SwiftUI
 
 ## Tabs
 
-1. **Live** — the pen's live video. Take pictures with **volume down** or the shutter
-   in the bottom **pill**, which also shows the status. **Volume up** or Send sends them.
+1. **Live** — the pen's live video. Take pictures with a **volume button** or the
+   shutter in the bottom **pill**, which also shows the status. **Send** sends them.
 2. **Debug** — try the app without the pen: take a picture with the phone camera
    or upload up to 10 from the gallery. Lens buttons and torch, pinch to zoom, tap to
    focus, hold to lock focus/exposure, drag up/down after a tap for brightness.
    Camera Control works too (iOS 18+, iPhone 16 and later).
 3. **History** — every picture and its answers, kept on the phone and **foldered
    by day**. Tap any shot to reopen its answer.
-4. **Controls** — reading the answers aloud: question, speed, volume, play/pause.
+4. **Controls** — reading the answers aloud: question, speed, pause between words,
+   volume, play/pause.
 5. **Memory** — which chapter to check against (or all), how long Claude keeps the
    material ready (5 minutes or 1 hour), and the PDFs on the phone, for reading.
 
@@ -34,34 +35,39 @@ Up to 10 pictures go out together as one check, in order. With several, the Send
 shows a rough cost. The phone counts the questions first, for free: with more than about
 50 nothing is sent, and the app says how to split them. The server also stops at 60.
 
-Answers are read aloud in Romanian when they are ready (can be turned off). Every change
-is also said aloud. While an answer or the Controls tab is open:
+Answers are read aloud in Romanian when they are ready (can be turned off). The controls
+answer with short sounds (`Cue.swift`, explained on the Controls tab), never with the
+voice. The words being read fill with colour on screen. **Test** on the Controls tab runs
+the whole flow with a sample sheet and built-in answers: free, and not kept in History.
+
+The hardware buttons only do this:
 
 | Button | Does |
 |---|---|
-| Action button | next control: question, speed, volume, play/pause |
-| Volume up / down | more / less, or next / previous question |
-| Slide on Camera Control | changes the value |
-| Click Camera Control | same as volume down: iOS doesn't tell them apart |
-| Hold volume up / hold volume down | next control / play or pause (needs Camera Control on) |
+| Volume up or down, on Live and Debug | takes a picture |
+| Camera Control, on Debug | takes a picture |
+| Volume up / down, on the answers and Controls | next / previous question |
+| Action button | next question |
+
+For dictation there are slow speeds (1 to 3 of 13) and a pause between words (0 to 13),
+which is longer after longer words: `SpeechPlayer.wait`.
 
 Action button setup: iPhone Settings → Action Button → Shortcut → this app → "Next
-control". iOS only passes on Camera Control while the camera runs, so the camera is on
-with these screens; the Controls tab can turn that off. The buttons and the voice work
-only with the app open and the screen on.
+question". The buttons and the voice work only with the app open and the screen on.
 
 Gallery uploads are practice tests: every question gets answered, and questions the
 material doesn't cover go to general knowledge or web search. Camera pictures (pen
 or phone) only mark answers already given; blank questions stay blank.
 
 Leaving the app or locking the phone doesn't stop a check: iOS gives it about half a
-minute to finish, and a notification says "Check finished" or "Check failed", without
-answers. If the time runs out or the app is closed, History shows the check as
+minute to finish. All sound stops when the app is left, and it never sends notifications.
+If the time runs out or the app is closed, History shows the check as
 interrupted with a Retry button. Nothing is ever resent automatically, because every
 try is charged. The screen stays on during a check. If the material has to be loaded
 first, the check can take longer than iOS allows in the background (32 s was measured
 for all chapters), so the answer screen says to keep the app open. It
-says the same for several pictures, or about 15 questions or more. The cameras stop in the background and reconnect on return.
+says the same for several pictures, or 14 or more counted questions. The cameras stop in
+the background and reconnect on return.
 
 ## How it works in real life
 
@@ -134,9 +140,12 @@ ASETest/
   DebugView.swift         tab 2: phone camera + gallery upload
   HistoryView.swift       tab 3: captures foldered by day (List/DisclosureGroup)
   ResultView.swift        full-screen answer (fullScreenCover content)
-  ControlsView.swift      tab 4: reading controls, also the bar under the answers
-  SpeechPlayer.swift      reads the answers and says every change
-  SpeechButtons.swift     Action button, volume buttons, Camera Control
+  ControlsView.swift      tab 4: how answers are read, and the bar under the answers
+  SpeechPlayer.swift      reads the answers
+  Cue.swift               short sounds for the controls
+  SampleCheck.swift       the free Test on the Controls tab
+  ReadingText.swift       text that fills with colour while it is read
+  SpeechButtons.swift     next and previous question by button
   AnswerItem.swift        one question, answer, confidence and source
   ImagePreview.swift      full-screen picture with zoom and panning
   CheckEstimate.swift     counts questions, estimates cost and length
@@ -150,7 +159,7 @@ ASETest/
   CameraControls.swift    zoom, focus, exposure, torch
   CaptureViewModel.swift  status machine, capture flow, history
   VolumeButtonCapture.swift  volume buttons and Camera Control clicks
-  Background.swift        background time, notifications, camera pausing
+  Background.swift        background time, camera pausing
   ServerClient.swift      talks to the server, app token in the Keychain
   Config.swift            server and pen URLs
 tools/                    recon / jailbreak scripts

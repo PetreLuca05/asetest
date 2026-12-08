@@ -49,7 +49,7 @@ struct DebugView: View {
             .padding(.bottom, 16)
         }
         .background(Color.black)
-        .overlay(CaptureButtons(take: vm.takePhone, send: vm.sendPending))
+        .overlay(CaptureButtons(take: vm.takePhone))
         .photosPicker(isPresented: $showsGallery, selection: $picked, maxSelectionCount: ServerClient.maxPictures,
                       selectionBehavior: .ordered, matching: .images)
         // With several allowed, this changes once: when the gallery is closed with Add.
@@ -59,7 +59,7 @@ struct DebugView: View {
             Task { await vm.upload(items) }
         }
         .onAppear { vm.prepareMaterial() }
-        // The answers use the camera themselves, for Camera Control.
+        // Off under the answers.
         .whileOnScreen(isCovered: vm.presentedCapture != nil, start: vm.startPhone, stop: vm.stopPhone)
     }
 }

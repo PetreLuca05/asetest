@@ -2,19 +2,17 @@ import SwiftUI
 import AVKit
 import MediaPlayer
 
-enum VolumePress { case up, down, holdUp, holdDown }
+enum VolumePress { case up, down }
 
 /// Passes on presses of the volume buttons, two ways:
 ///  1. AVCaptureEventInteraction (iOS 17.2+), which also covers Camera Control: its
 ///     click arrives as `down`. iOS only delivers it while the iPhone's own camera is
-///     running. Only this way can tell a hold from a press.
+///     running.
 ///  2. Watching the system volume, for the pen. Each press is undone straight
 ///     away, so the volume stays put and never hits an end stop.
 /// When 1 handles a press the volume doesn't move, so 2 stays quiet.
 /// Only works while the app is foreground with the screen on.
 struct VolumeButtons: UIViewControllerRepresentable {
-    /// Holding the button counts as many presses instead of one.
-    var repeats = false
     /// The volume to keep, if not the one the user had. Asked again after every press.
     var level: (() -> Float)?
     /// The same value, so a change made on screen gets here.
@@ -30,7 +28,6 @@ struct VolumeButtons: UIViewControllerRepresentable {
     func updateUIViewController(_ vc: VolumeButtonController, context: Context) {
         vc.onPress = onPress
         vc.level = level
-        vc.shortestGap = repeats ? 0.1 : 0.5
         vc.applyLevel()
     }
 }
@@ -38,7 +35,6 @@ struct VolumeButtons: UIViewControllerRepresentable {
 final class VolumeButtonController: UIViewController {
     var onPress: (VolumePress) -> Void = { _ in }
     var level: (() -> Float)?
-    var shortestGap = 0.5
 
     // Having an MPVolumeView on screen hides the system volume HUD, and its
     // slider is the only way to set the volume. Parked out of sight.
@@ -49,7 +45,6 @@ final class VolumeButtonController: UIViewController {
     private var baseline: Float = 0.5
     private var lastPress = Date.distantPast
     private var interaction: (any UIInteraction)?
-    private var pressStart: Date?
 
     override func viewDidLoad() {
         super.viewDidLoad()
@@ -57,8 +52,8 @@ final class VolumeButtonController: UIViewController {
         view.addSubview(volumeView)
         if #available(iOS 17.2, *) {
             let interaction = AVCaptureEventInteraction(
-                primary: { [weak self] in self?.handle($0, press: .down, hold: .holdDown) },
-                secondary: { [weak self] in self?.handle($0, press: .up, hold: .holdUp) })
+                primary: { [weak self] in if $0.phase == .ended { self?.pressed(.down) } },
+                secondary: { [weak self] in if $0.phase == .ended { self?.pressed(.up) } })
             interaction.isEnabled = false
             view.addInteraction(interaction)
             self.interaction = interaction
@@ -87,20 +82,6 @@ final class VolumeButtonController: UIViewController {
     /// Off while another screen covers this one, so only one of them reacts.
     private func setInteraction(enabled: Bool) {
         if #available(iOS 17.2, *) { (interaction as? AVCaptureEventInteraction)?.isEnabled = enabled }
-    }
-
-    @available(iOS 17.2, *)
-    private func handle(_ event: AVCaptureEvent, press: VolumePress, hold: VolumePress) {
-        switch event.phase {
-        case .began:
-            pressStart = Date()
-        case .ended:
-            let isHold = pressStart.map { Date().timeIntervalSince($0) > 0.6 } ?? false
-            pressStart = nil
-            pressed(isHold ? hold : press)
-        default:
-            pressStart = nil
-        }
     }
 
     /// Follows a volume that was changed on screen.
@@ -146,10 +127,10 @@ final class VolumeButtonController: UIViewController {
     }
 
     private func pressed(_ press: VolumePress) {
-        // Holding the button repeats.
+        // Holding the button repeats; treat that as one press.
         let now = Date()
         defer { lastPress = now }
-        guard now.timeIntervalSince(lastPress) > shortestGap else { return }
+        guard now.timeIntervalSince(lastPress) > 0.5 else { return }
         onPress(press)
     }
 

@@ -9,6 +9,8 @@ final class Capture: ObservableObject, Identifiable {
     let images: [UIImage]
     let date: Date
     let origin: PhotoOrigin
+    /// From the Test button: not sent, not saved.
+    let isSample: Bool
     /// The phone's count of the questions, if it was already started before sending.
     var counting: Task<Int, Never>?
     @Published var items: [AnswerItem] = []
@@ -23,11 +25,12 @@ final class Capture: ObservableObject, Identifiable {
     /// Answers from an earlier try, shown until the new ones arrive.
     private var hasOldItems = false
 
-    init(id: UUID = UUID(), images: [UIImage], date: Date, origin: PhotoOrigin) {
+    init(id: UUID = UUID(), images: [UIImage], date: Date, origin: PhotoOrigin, isSample: Bool = false) {
         self.id = id
         self.images = images
         self.date = date
         self.origin = origin
+        self.isSample = isSample
     }
 
     func begin() {

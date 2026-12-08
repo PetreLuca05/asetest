@@ -28,6 +28,9 @@
 		1A00000000000000000B000A /* RootView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000A /* RootView.swift */; };
 		1A00000000000000000B000B /* Capture.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000B /* Capture.swift */; };
 		1A00000000000000000B000C /* ResultView.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F000C /* ResultView.swift */; };
+		1A00000000000000000B0A16 /* SampleCheck.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0A16 /* SampleCheck.swift */; };
+		1A00000000000000000B0A15 /* Cue.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0A15 /* Cue.swift */; };
+		1A00000000000000000B0A14 /* ReadingText.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0A14 /* ReadingText.swift */; };
 		1A00000000000000000B0A13 /* CheckEstimate.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0A13 /* CheckEstimate.swift */; };
 		1A00000000000000000B0A10 /* SpeechPlayer.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0A10 /* SpeechPlayer.swift */; };
 		1A00000000000000000B0A11 /* SpeechButtons.swift in Sources */ = {isa = PBXBuildFile; fileRef = 1A00000000000000000F0A11 /* SpeechButtons.swift */; };
@@ -57,6 +60,9 @@
 		1A00000000000000000F000A /* RootView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = RootView.swift; sourceTree = "<group>"; };
 		1A00000000000000000F000B /* Capture.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Capture.swift; sourceTree = "<group>"; };
 		1A00000000000000000F000C /* ResultView.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ResultView.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0A16 /* SampleCheck.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SampleCheck.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0A15 /* Cue.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = Cue.swift; sourceTree = "<group>"; };
+		1A00000000000000000F0A14 /* ReadingText.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = ReadingText.swift; sourceTree = "<group>"; };
 		1A00000000000000000F0A13 /* CheckEstimate.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = CheckEstimate.swift; sourceTree = "<group>"; };
 		1A00000000000000000F0A10 /* SpeechPlayer.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechPlayer.swift; sourceTree = "<group>"; };
 		1A00000000000000000F0A11 /* SpeechButtons.swift */ = {isa = PBXFileReference; lastKnownFileType = sourcecode.swift; path = SpeechButtons.swift; sourceTree = "<group>"; };
@@ -94,6 +100,9 @@
 				1A00000000000000000F0009 /* DebugView.swift */,
 				1A00000000000000000F000D /* HistoryView.swift */,
 				1A00000000000000000F000C /* ResultView.swift */,
+				1A00000000000000000F0A16 /* SampleCheck.swift */,
+				1A00000000000000000F0A15 /* Cue.swift */,
+				1A00000000000000000F0A14 /* ReadingText.swift */,
 				1A00000000000000000F0A13 /* CheckEstimate.swift */,
 				1A00000000000000000F0A10 /* SpeechPlayer.swift */,
 				1A00000000000000000F0A11 /* SpeechButtons.swift */,
@@ -202,6 +211,9 @@
 				1A00000000000000000B0009 /* DebugView.swift in Sources */,
 				1A00000000000000000B000B /* Capture.swift in Sources */,
 				1A00000000000000000B000C /* ResultView.swift in Sources */,
+				1A00000000000000000B0A16 /* SampleCheck.swift in Sources */,
+				1A00000000000000000B0A15 /* Cue.swift in Sources */,
+				1A00000000000000000B0A14 /* ReadingText.swift in Sources */,
 				1A00000000000000000B0A13 /* CheckEstimate.swift in Sources */,
 				1A00000000000000000B0A10 /* SpeechPlayer.swift in Sources */,
 				1A00000000000000000B0A11 /* SpeechButtons.swift in Sources */,

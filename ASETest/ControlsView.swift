@@ -1,82 +1,65 @@
 import SwiftUI
 
-/// The reading controls on screen. They do the same as the buttons, and say the same.
+/// How the answers are read. Try it with Test.
 struct ControlsView: View {
+    let canTest: Bool
+    let onTest: () -> Void
     @ObservedObject private var player = SpeechPlayer.shared
     @AppStorage(SpeechPlayer.autoplayKey) private var autoplay = true
     @AppStorage(SpeechPlayer.answersOnlyKey) private var answersOnly = false
-    @AppStorage(ButtonCamera.key) private var usesCamera = true
 
     var body: some View {
         NavigationStack {
             List {
                 Section {
-                    if player.paragraphs.isEmpty {
-                        Text("No answers to read yet. Send a picture, or open a check in History.")
-                            .foregroundStyle(.secondary)
-                    } else {
-                        let paragraph = player.paragraphs[player.index]
-                        VStack(alignment: .leading, spacing: 6) {
-                            Text("\(paragraph.title) · \(player.index + 1) of \(player.paragraphs.count)")
-                                .font(.caption)
-                                .foregroundStyle(.secondary)
-                            Text(paragraph.answer).font(.headline).lineLimit(4)
-                        }
-                        Transport().frame(maxWidth: .infinity).padding(.vertical, 4)
-                    }
+                    ForEach(SpeechPlayer.Setting.allCases) { SettingRow(setting: $0) }
                     if !player.hasVoice {
                         Text("This iPhone has no Romanian voice. Add one in Settings → Accessibility → Spoken Content → Voices.")
                             .foregroundStyle(.red)
                     }
                 } header: {
                     Text("Reading")
-                }
-
-                Section {
-                    ForEach(SpeechPlayer.Setting.allCases) { SettingRow(setting: $0) }
-                } header: {
-                    Text("What the volume buttons change")
                 } footer: {
-                    Text("Tap a name to choose it, or press the Action button for the next one. Then volume up and down change it.")
+                    Text("The pause between words is for writing along. It grows with the length of each word: at 5, about 1 second after a 3-letter word and 2.8 seconds after a 10-letter one.")
                 }
 
                 Section {
                     Toggle("Read answers when they're ready", isOn: $autoplay)
-                        .onChange(of: autoplay) { _, on in player.say(on ? "Citire automată pornită" : "Citire automată oprită") }
+                        .onChange(of: autoplay) { _, on in (on ? Cue.more : .less).play() }
                     Toggle("Read only the answers", isOn: $answersOnly)
-                        .onChange(of: answersOnly) { _, on in player.say(on ? "Citește doar răspunsurile" : "Citește și întrebările") }
-                    Toggle("Use Camera Control", isOn: $usesCamera)
-                        .onChange(of: usesCamera) { _, on in player.say(on ? "Butonul camerei pornit" : "Butonul camerei oprit") }
-                } footer: {
-                    Text("Camera Control only works while the camera is on, so the green camera dot shows on this screen and on the answers. The picture isn't used.")
+                        .onChange(of: answersOnly) { _, on in (on ? Cue.more : .less).play() }
                 }
 
-                Section("Buttons while reading") {
-                    help("button.programmable", "Action button", "Next control")
-                    help("plus.forwardslash.minus", "Volume up / down", "More / less, or next / previous question")
-                    if usesCamera {
-                        help("camera.shutter.button", "Slide on Camera Control", "Change the value. Press lightly twice to switch between question, speed and volume")
-                        help("camera.shutter.button.fill", "Click Camera Control", "Same as volume down")
-                        help("hand.tap", "Hold volume up", "Next control")
-                        help("hand.tap.fill", "Hold volume down or Camera Control", "Play / pause")
-                    }
-                }
                 Section {
-                    help("camera", "Volume down or Camera Control", "Take a picture")
-                    help("paperplane", "Volume up", "Send the pictures")
+                    help("camera", "Volume up or down", "On Live and Debug: take a picture")
+                    help("camera.shutter.button", "Camera Control", "On Debug: take a picture")
+                    help("plus.forwardslash.minus", "Volume up / down", "On the answers and here: next / previous question")
+                    help("button.programmable", "Action button", "Next question")
                 } header: {
-                    Text("Buttons while taking pictures")
+                    Text("Buttons")
                 } footer: {
-                    Text("Camera Control takes pictures only with the phone camera, not with the pen.")
+                    Text("To set up the Action button, open iPhone Settings → Action Button, swipe to Shortcut, choose this app and then \"Next question\". The buttons work while the app is open with the screen on.")
                 }
+
                 Section {
+                    help("arrow.up.arrow.down", "High or low beep", "More or less, next or previous")
+                    help("exclamationmark.circle", "Two low beeps", "Already at the end")
+                    help("checkmark.circle", "Three rising notes", "The answers are ready")
+                    help("xmark.circle", "One long low note", "Something didn't work")
+                } header: {
+                    Text("Sounds")
                 } footer: {
-                    Text("To set up the Action button, open iPhone Settings → Action Button, swipe to Shortcut, choose this app and then \"Next control\". The buttons work while the app is open with the screen on.")
+                    Text("The voice only reads the answers.")
                 }
             }
             .navigationTitle("Controls")
+            .toolbar {
+                ToolbarItem(placement: .topBarTrailing) {
+                    Button("Test", action: onTest).disabled(!canTest)
+                }
+            }
         }
-        .speechButtons()
+        .questionButtons()
     }
 
     private func help(_ icon: String, _ button: LocalizedStringKey, _ action: LocalizedStringKey) -> some View {
@@ -97,14 +80,8 @@ private struct SettingRow: View {
 
     var body: some View {
         HStack {
-            Button { player.select(setting) } label: {
-                Label(setting.title, systemImage: setting.icon)
-                    .fontWeight(isSelected ? .bold : .regular)
-                    .foregroundStyle(isSelected ? Color.accentColor : .primary)
-                    .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
-                    .contentShape(Rectangle())
-            }
-            .accessibilityAddTraits(isSelected ? .isSelected : [])
+            Label(setting.title, systemImage: setting.icon)
+                .frame(maxWidth: .infinity, minHeight: 44, alignment: .leading)
             Text(value).monospacedDigit().foregroundStyle(.secondary)
             if setting == .playback {
                 button(player.isPlaying ? "pause.fill" : "play.fill", player.isPlaying ? "Pause" : "Play") { player.toggle() }
@@ -114,15 +91,13 @@ private struct SettingRow: View {
             }
         }
         .buttonStyle(.borderless)
-        .listRowBackground(isSelected ? Color.accentColor.opacity(0.18) : nil)
     }
-
-    private var isSelected: Bool { player.setting == setting }
 
     private var value: String {
         switch setting {
         case .question: player.paragraphs.isEmpty ? "–" : "\(player.index + 1)"
         case .speed:    "\(player.speed)"
+        case .pause:    player.wordPause == 0 ? "Off" : "\(player.wordPause)"
         case .volume:   "\(player.volume)"
         case .playback: player.isPlaying ? "Reading" : "Paused"
         }
@@ -136,44 +111,24 @@ private struct SettingRow: View {
     }
 }
 
-/// Previous, play or pause, next.
-struct Transport: View {
-    @ObservedObject private var player = SpeechPlayer.shared
-
-    var body: some View {
-        HStack(spacing: 28) {
-            button("backward.end.fill", "Previous question") { player.change(.question, by: -1) }
-            button(player.isPlaying ? "pause.circle.fill" : "play.circle.fill", player.isPlaying ? "Pause" : "Play", size: 46) { player.toggle() }
-            button("forward.end.fill", "Next question") { player.change(.question, by: 1) }
-        }
-        .buttonStyle(.borderless)
-    }
-
-    private func button(_ icon: String, _ label: String, size: CGFloat = 24, action: @escaping () -> Void) -> some View {
-        Button(action: action) {
-            Image(systemName: icon).font(.system(size: size)).frame(minWidth: 48, minHeight: 48)
-        }
-        .accessibilityLabel(label)
-    }
-}
-
-/// The controls at the bottom of the answers.
+/// At the bottom of the answers: only previous and next question.
 struct SpeechBar: View {
-    @ObservedObject private var player = SpeechPlayer.shared
+    private let player = SpeechPlayer.shared
 
     var body: some View {
-        HStack {
-            Button { player.nextSetting() } label: {
-                Label(player.setting.title, systemImage: player.setting.icon)
-                    .font(.footnote.weight(.semibold))
-                    .frame(minHeight: 44)
-            }
-            .accessibilityHint("Chooses what the volume buttons change")
-            Spacer()
-            Transport()
+        HStack(spacing: 12) {
+            button("Previous", "backward.end.fill", -1)
+            button("Next", "forward.end.fill", 1)
         }
         .padding(.horizontal, 20)
-        .padding(.vertical, 6)
+        .padding(.vertical, 8)
         .background(.bar)
+    }
+
+    private func button(_ title: LocalizedStringKey, _ icon: String, _ direction: Int) -> some View {
+        Button { player.step(direction) } label: {
+            Label(title, systemImage: icon).font(.headline).frame(maxWidth: .infinity, minHeight: 36)
+        }
+        .buttonStyle(.bordered)
     }
 }

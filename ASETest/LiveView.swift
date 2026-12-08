@@ -1,6 +1,6 @@
 import SwiftUI
 
-/// The pen's live feed. Take pictures with volume down or the pill, then send them together.
+/// The pen's live feed. Take pictures with a volume button or the pill, then send them together.
 /// The answer opens full screen (see RootView's .fullScreenCover).
 struct LiveView: View {
     @ObservedObject var vm: CaptureViewModel
@@ -19,7 +19,7 @@ struct LiveView: View {
         }
         .background(Color.black)
         // Invisible host for the hardware buttons.
-        .overlay(CaptureButtons(take: vm.takePen, send: vm.sendPending))
+        .overlay(CaptureButtons(take: vm.takePen))
         // The app opens on this tab, so wait until the pen is really there.
         .onReceive(vm.stream.$isConnected.removeDuplicates()) { if $0 { vm.prepareMaterial() } }
         .whileOnScreen(start: vm.startPen, stop: vm.stopPen)
@@ -32,7 +32,7 @@ struct LiveView: View {
                 Text(vm.status.label)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(5)
-                Label("Volume down: picture. Volume up: send", systemImage: "speaker.wave.2.fill")
+                Label("Volume button or tap: picture", systemImage: "speaker.wave.2.fill")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
@@ -68,18 +68,14 @@ struct LiveView: View {
     }
 }
 
-/// Volume down, or Camera Control with the phone's camera, takes a picture. Volume up sends them.
+/// Both volume buttons, and Camera Control with the phone's camera, take a picture.
 struct CaptureButtons: View {
     let take: () -> Void
-    let send: () -> Void
 
     var body: some View {
-        VolumeButtons { press in
+        VolumeButtons { _ in
             UIImpactFeedbackGenerator(style: .medium).impactOccurred()
-            switch press {
-            case .down, .holdDown: take()
-            case .up, .holdUp:     send()
-            }
+            take()
         }
         .allowsHitTesting(false)
     }

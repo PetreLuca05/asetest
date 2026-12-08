@@ -4,6 +4,7 @@ import SwiftUI
 /// in while they arrive.
 struct ResultView: View {
     @ObservedObject var capture: Capture
+    @ObservedObject private var player = SpeechPlayer.shared
     let canRetry: Bool
     let onRetry: () -> Void
     @Environment(\.dismiss) private var dismiss
@@ -13,6 +14,7 @@ struct ResultView: View {
 
     var body: some View {
         NavigationStack {
+            ScrollViewReader { scroll in
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     // Kept small so the first answers are visible without scrolling.
@@ -43,7 +45,8 @@ struct ResultView: View {
                     }
 
                     ForEach(capture.items) { item in
-                        AnswerRow(item: item)
+                        AnswerRow(item: item, isOpenInPlayer: player.captureID == capture.id)
+                            .id(item.id)
                     }
 
                     if capture.isLoading {
@@ -70,7 +73,7 @@ struct ResultView: View {
                             Button("Retry", systemImage: "arrow.clockwise", action: onRetry)
                                 .buttonStyle(.borderedProminent)
                                 .disabled(!canRetry)
-                            Text("Sends the picture again and is charged as a new check.")
+                            Text(capture.isSample ? "Runs the free test again." : "Sends the picture again and is charged as a new check.")
                                 .font(.footnote)
                                 .foregroundStyle(.secondary)
                         }
@@ -79,7 +82,13 @@ struct ResultView: View {
                 .padding()
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
-            .navigationTitle("Answers")
+            // Follows the voice from question to question.
+            .onReceive(player.progress.$itemID.removeDuplicates()) { id in
+                guard let id, player.captureID == capture.id else { return }
+                withAnimation { scroll.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+            }
+            }
+            .navigationTitle(capture.isSample ? "Test" : "Answers")
             .fullScreenCover(item: $preview) { ImagePreview(image: capture.images[$0.id]) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
@@ -89,7 +98,7 @@ struct ResultView: View {
             }
             .safeAreaInset(edge: .bottom) { SpeechBar() }
         }
-        .speechButtons()
+        .questionButtons()
         .onAppear { if !capture.isLoading { SpeechPlayer.shared.load(capture) } }
     }
 }
@@ -97,6 +106,9 @@ struct ResultView: View {
 /// Question, answer, confidence. Tapping it shows where the answer comes from.
 private struct AnswerRow: View {
     let item: AnswerItem
+    let isOpenInPlayer: Bool
+    @ObservedObject private var progress = SpeechPlayer.shared.progress
+    @AppStorage(SpeechPlayer.answersOnlyKey) private var answersOnly = false
     @State private var showsSource = false
 
     var body: some View {
@@ -105,9 +117,9 @@ private struct AnswerRow: View {
                 withAnimation(.easeOut(duration: 0.2)) { showsSource.toggle() }
             } label: {
                 VStack(alignment: .leading, spacing: 6) {
-                    Text(item.question)
+                    ReadingText(text: item.question, progress: isRead && !answersOnly ? progress.question : nil)
                         .font(.subheadline)
-                        .foregroundStyle(.secondary)
+                        .foregroundStyle(isRead && !answersOnly ? .primary : .secondary)
                     answer
                     if !details.isEmpty {
                         Text(verbatim: details)
@@ -129,6 +141,17 @@ private struct AnswerRow: View {
             }
             if showsSource, hasSource { source }
         }
+        // The question being read. Drawn around the row, so the text doesn't move.
+        .background {
+            if isRead {
+                Rectangle()
+                    .fill(.tint.opacity(0.16))
+                    .overlay(alignment: .leading) { Rectangle().fill(.tint).frame(width: 4) }
+                    .clipShape(RoundedRectangle(cornerRadius: 12))
+                    .padding(.horizontal, -12)
+                    .padding(.vertical, -10)
+            }
+        }
     }
 
     @ViewBuilder private var answer: some View {
@@ -145,10 +168,13 @@ private struct AnswerRow: View {
                 .foregroundStyle(.red)
         case .material, .general, .web:
             if !item.answer.isEmpty {
-                Text(item.answer).font(.title3.weight(.semibold))
+                ReadingText(text: item.answer, progress: isRead ? progress.answer : nil)
+                    .font(.title3.weight(.semibold))
             }
         }
     }
+
+    private var isRead: Bool { isOpenInPlayer && progress.itemID == item.id }
 
     private var details: String {
         guard let confidence = item.confidence else { return "" }
