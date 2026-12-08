@@ -39,6 +39,9 @@ enum ServerClient {
 
     /// The longest edge the model reads at full detail.
     static let maxImageEdge: CGFloat = 2576
+    /// In one check, like on the server.
+    static let maxPictures = 10
+    private static let maxUpload = 11_500_000
 
     static func chapters() async throws -> [Chapter] {
         let (data, response) = try await URLSession.shared.data(for: request("chapters", method: "GET"))
@@ -53,14 +56,20 @@ enum ServerClient {
     }
 
     /// Every item arrives several times, each time more complete than before.
-    static func check(_ image: UIImage, origin: PhotoOrigin, settings: CheckSettings,
+    static func check(_ images: [UIImage], origin: PhotoOrigin, settings: CheckSettings,
                       onItem: @MainActor (AnswerItem) -> Void) async throws {
-        guard let jpeg = image.downscaled(maxEdge: maxImageEdge).jpegData(compressionQuality: 0.8) else {
-            throw ServerError(message: "Could not encode image")
-        }
+        let photos = try encode(images)
         var req = try request("", settings: settings, origin: origin)
-        req.setValue("image/jpeg", forHTTPHeaderField: "Content-Type")
-        req.httpBody = jpeg
+        let boundary = UUID().uuidString
+        req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
+        var body = Data()
+        for (index, photo) in photos.enumerated() {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"\(index + 1).jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8))
+            body.append(photo)
+            body.append(Data("\r\n".utf8))
+        }
+        body.append(Data("--\(boundary)--\r\n".utf8))
+        req.httpBody = body
 
         // Sending the check alongside a warm-up would read, and bill, the material twice.
         await CacheWarmer.shared.wait()
@@ -89,6 +98,16 @@ enum ServerClient {
             throw ServerError(message: "The connection dropped before the answers were finished")
         }
         await CacheWarmer.shared.markUsed(settings)
+    }
+
+    /// Many pictures are sent smaller, so the upload stays quick and under the server's limit.
+    private static func encode(_ images: [UIImage]) throws -> [Data] {
+        for (edge, quality) in [(images.count > 3 ? 2000 : maxImageEdge, 0.8), (1800, 0.6), (1500, 0.5)] {
+            let photos = images.compactMap { $0.downscaled(maxEdge: edge).jpegData(compressionQuality: quality) }
+            guard photos.count == images.count else { throw ServerError(message: "Could not encode a picture") }
+            if photos.reduce(0, { $0 + $1.count }) <= maxUpload { return photos }
+        }
+        throw ServerError(message: "The pictures are too big to send together")
     }
 
     private static func request(_ path: String, method: String = "POST", settings: CheckSettings? = nil,

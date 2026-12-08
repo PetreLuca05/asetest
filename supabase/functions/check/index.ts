@@ -4,7 +4,8 @@
 //
 //   GET  /check/chapters
 //   POST /check/warm?chapter=&cache=5m|1h
-//   POST /check?chapter=&cache=5m|1h&origin=gallery|camera     body: the photo
+//   POST /check?chapter=&cache=5m|1h&origin=gallery|camera
+//        body: one photo, or a multipart form with up to 10 of them, in order
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
@@ -12,7 +13,8 @@ import { answer, type Settings, warm } from "./answer.ts";
 import type { Cache, Document, Origin } from "./prompt.ts";
 
 const env = (name: string) => Deno.env.get(name) ?? "";
-const MAX_PHOTO = 7_000_000;
+const MAX_UPLOAD = 12_000_000;   // all pictures together
+const MAX_PICTURES = 10;
 
 // "split" is what the app gets. CHECK_MODE=old brings back the single request.
 // The others are only for tools/eval/speed.py, with ?mode=
@@ -43,6 +45,21 @@ async function hasToken(req: Request) {
   return a.reduce((different, byte, i) => different | (byte ^ b[i]), 0) === 0;
 }
 
+/** The pictures in the request, or what is wrong with them. */
+async function read(req: Request): Promise<Uint8Array[] | string> {
+  let photos: Uint8Array[];
+  if (req.headers.get("content-type")?.startsWith("multipart/form-data")) {
+    const form = await req.formData().catch(() => null);
+    const files = [...form?.values() ?? []].filter((v) => v instanceof File);
+    if (files.length > MAX_PICTURES) return `Send at most ${MAX_PICTURES} pictures`;
+    photos = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
+  } else {
+    photos = [new Uint8Array(await req.arrayBuffer())];
+  }
+  const isPhoto = (p: Uint8Array) => (p[0] === 0xff && p[1] === 0xd8) || (p[0] === 0x89 && p[1] === 0x50);
+  return photos.length && photos.every(isPhoto) ? photos : "Send JPEG or PNG photos";
+}
+
 Deno.serve(async (req) => {
   try {
     if (!await hasToken(req)) return fail(401, "Wrong or missing app token");
@@ -63,14 +80,13 @@ Deno.serve(async (req) => {
     if (cache !== "5m" && cache !== "1h") return fail(400, "cache must be 5m or 1h");
     if (path === "" && origin !== "gallery" && origin !== "camera") return fail(400, "origin must be gallery or camera");
 
-    let photo = new Uint8Array();
+    let photos: Uint8Array[] = [];
     if (path === "") {
-      if (Number(req.headers.get("content-length") ?? 0) > MAX_PHOTO) return fail(413, "The photo is too big");
-      photo = new Uint8Array(await req.arrayBuffer());
-      if (photo.length > MAX_PHOTO) return fail(413, "The photo is too big");
-      if (!(photo[0] === 0xff && photo[1] === 0xd8) && !(photo[0] === 0x89 && photo[1] === 0x50)) {
-        return fail(400, "Send a JPEG or PNG photo");
-      }
+      if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD) return fail(413, "The pictures are too big");
+      const upload = await read(req);
+      if (typeof upload === "string") return fail(400, upload);
+      photos = upload;
+      if (photos.reduce((sum, p) => sum + p.length, 0) > MAX_UPLOAD) return fail(413, "The pictures are too big");
     }
     if (!env("ANTHROPIC_API_KEY")) return fail(503, "ANTHROPIC_API_KEY isn't set on the server");
 
@@ -97,6 +113,7 @@ Deno.serve(async (req) => {
     };
     if (path === "/warm") return json(200, await warm(client, settings, documents, cache as Cache));
 
+    const pictures = photos.map((p) => ({ data: encodeBase64(p), mediaType: p[0] === 0xff ? "image/jpeg" as const : "image/png" as const }));
     const gone = new AbortController();
     const encoder = new TextEncoder();
     let beat: ReturnType<typeof setInterval> | undefined;
@@ -108,7 +125,7 @@ Deno.serve(async (req) => {
         beat = setInterval(() => write(": still working\n\n"), 10_000);
         try {
           await answer(client, settings, {
-            image: encodeBase64(photo), mediaType: photo[0] === 0xff ? "image/jpeg" : "image/png",
+            pictures,
             origin: origin as Origin, cache: cache as Cache, documents,
           }, (event) => write(`data: ${JSON.stringify(event)}\n\n`), gone.signal);
         } catch (e) {

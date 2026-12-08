@@ -47,7 +47,7 @@ private struct HistoryRow: View {
 
     var body: some View {
         HStack(spacing: 12) {
-            Image(uiImage: capture.image)
+            Image(uiImage: capture.images[0])
                 .resizable()
                 .scaledToFill()
                 .frame(width: 46, height: 46)
@@ -59,6 +59,7 @@ private struct HistoryRow: View {
                     .lineLimit(2)
                 HStack(spacing: 6) {
                     Text(capture.date, style: .time)
+                    if capture.images.count > 1 { Text("· \(capture.images.count) pictures") }
                     if capture.isLoading {
                         Text("· In progress")
                     } else if capture.isInterrupted {

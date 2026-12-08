@@ -5,7 +5,8 @@ import { check, parse, type Parsed } from "./parse.ts";
 export type Effort = "low" | "medium";
 /** The fallback for questions outside the material has its own model. */
 export type Settings = { model: string; fallbackModel: string; effort: Effort; webTimeoutMs: number; strict: boolean; parts: number };
-export type Job = { image: string; mediaType: "image/jpeg" | "image/png"; origin: Origin; cache: Cache; documents: Document[] };
+export type Picture = { data: string; mediaType: "image/jpeg" | "image/png" };
+export type Job = { pictures: Picture[]; origin: Origin; cache: Cache; documents: Document[] };
 /** label: where the answer comes from. "searching" = not in the material, fallback still running. */
 export type Item = {
   type: "item";
@@ -50,10 +51,8 @@ class Meter {
   }
 }
 
-const picture = (job: Job) => ({
-  type: "image" as const,
-  source: { type: "base64" as const, media_type: job.mediaType, data: job.image },
-});
+const pictures = (job: Job) =>
+  job.pictures.map((p) => ({ type: "image" as const, source: { type: "base64" as const, media_type: p.mediaType, data: p.data } }));
 
 /** The part that is the same for every check and for the warm-up. */
 const shared = (settings: Settings) => ({
@@ -142,8 +141,8 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
         stream: true,
         messages: [{
           role: "user",
-          content: [...documentBlocks(job.documents, job.cache), picture(job),
-            { type: "text", text: request(job.origin, settings.strict, part, parts) }],
+          content: [...documentBlocks(job.documents, job.cache), ...pictures(job),
+            { type: "text", text: request(job.origin, settings.strict, part, parts, job.pictures.length) }],
         }],
       }, { signal });
       // deno-lint-ignore no-explicit-any
@@ -211,7 +210,7 @@ async function fallback(client: Anthropic, settings: Settings, job: Job, id: num
         max_tokens: 8000,
         output_config: { effort: "medium" },
         system: FALLBACK,
-        messages: [{ role: "user", content: [picture(job), { type: "text", text: fallbackRequest(job.origin, question) }] }],
+        messages: [{ role: "user", content: [...pictures(job), { type: "text", text: fallbackRequest(job.origin, question) }] }],
         ...(web ? { tools: [{ type: "web_search_20260318" as const, name: "web_search" as const, max_uses: 2, allowed_callers: ["direct" as const] }] } : {}),
       }, { signal: AbortSignal.any([signal, AbortSignal.timeout(web ? settings.webTimeoutMs : 60_000)]), maxRetries: web ? 0 : 2 });
       meter.add(settings.fallbackModel, reply.usage);

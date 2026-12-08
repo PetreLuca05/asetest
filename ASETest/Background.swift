@@ -63,12 +63,13 @@ final class Notifier: NSObject, ObservableObject, UNUserNotificationCenterDelega
 extension View {
     /// Runs something, like a camera, only while this view is on screen and the app
     /// is in the foreground.
-    func whileOnScreen(start: @escaping () -> Void, stop: @escaping () -> Void) -> some View {
-        modifier(WhileOnScreen(start: start, stop: stop))
+    func whileOnScreen(isCovered: Bool = false, start: @escaping () -> Void, stop: @escaping () -> Void) -> some View {
+        modifier(WhileOnScreen(isCovered: isCovered, start: start, stop: stop))
     }
 }
 
 private struct WhileOnScreen: ViewModifier {
+    let isCovered: Bool
     let start: () -> Void
     let stop: () -> Void
     @Environment(\.scenePhase) private var phase
@@ -86,6 +87,10 @@ private struct WhileOnScreen: ViewModifier {
                 isVisible = false
                 stop()
             }
+            .onChange(of: isCovered) { _, isCovered in
+                guard isVisible, !isPaused else { return }
+                isCovered ? stop() : start()
+            }
             .onChange(of: phase) { _, phase in
                 guard isVisible else { return }
                 if phase == .background {
@@ -93,7 +98,7 @@ private struct WhileOnScreen: ViewModifier {
                     stop()
                 } else if phase == .active, isPaused {
                     isPaused = false
-                    start()
+                    if !isCovered { start() }
                 }
             }
     }

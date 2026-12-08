@@ -4,7 +4,7 @@ import PhotosUI
 /// Try the app without the pen: use the phone camera or a photo from the gallery.
 struct DebugView: View {
     @ObservedObject var vm: CaptureViewModel
-    @State private var pickedPhoto: PhotosPickerItem?
+    @State private var picked: [PhotosPickerItem] = []
     @State private var showsGallery = false
 
     var body: some View {
@@ -20,6 +20,7 @@ struct DebugView: View {
                         .background(.red.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
                 }
                 PhoneCameraControls(controls: vm.phoneCamera.controls)
+                PendingPictures(vm: vm)
                 SelectedChapter()
                 HStack(spacing: 12) {
                     Button {
@@ -34,7 +35,7 @@ struct DebugView: View {
                     }
                     .accessibilityLabel("Upload from gallery")
 
-                    Button(action: vm.capturePhone) {
+                    Button(action: vm.takePhone) {
                         Text(vm.status == .reading ? "Reading…" : "Capture")
                             .font(.headline)
                             .frame(maxWidth: .infinity, minHeight: 54)
@@ -48,15 +49,17 @@ struct DebugView: View {
             .padding(.bottom, 16)
         }
         .background(Color.black)
-        // Camera Control / volume buttons take the picture, as in the Camera app.
-        .overlay(VolumeButtonCapture { vm.capturePhone() }.allowsHitTesting(false))
-        .photosPicker(isPresented: $showsGallery, selection: $pickedPhoto, matching: .images)
-        .onChange(of: pickedPhoto) { _, item in
-            guard let item else { return }
-            pickedPhoto = nil   // so the same photo can be picked again
-            Task { await vm.upload(item) }
+        .overlay(CaptureButtons(take: vm.takePhone, send: vm.sendPending))
+        .photosPicker(isPresented: $showsGallery, selection: $picked, maxSelectionCount: ServerClient.maxPictures,
+                      selectionBehavior: .ordered, matching: .images)
+        // With several allowed, this changes once: when the gallery is closed with Add.
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            picked = []   // so the same photos can be picked again
+            Task { await vm.upload(items) }
         }
         .onAppear { vm.prepareMaterial() }
-        .whileOnScreen(start: vm.startPhone, stop: vm.stopPhone)
+        // The answers use the camera themselves, for Camera Control.
+        .whileOnScreen(isCovered: vm.presentedCapture != nil, start: vm.startPhone, stop: vm.stopPhone)
     }
 }

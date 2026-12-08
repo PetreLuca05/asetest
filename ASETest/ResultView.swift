@@ -7,23 +7,31 @@ struct ResultView: View {
     let canRetry: Bool
     let onRetry: () -> Void
     @Environment(\.dismiss) private var dismiss
-    @State private var showsPreview = false
+    @State private var preview: Preview?
+
+    private struct Preview: Identifiable { let id: Int }
 
     var body: some View {
         NavigationStack {
             ScrollView {
                 VStack(alignment: .leading, spacing: 24) {
                     // Kept small so the first answers are visible without scrolling.
-                    Button { showsPreview = true } label: {
-                        Image(uiImage: capture.image)
-                            .resizable()
-                            .scaledToFit()
-                            .frame(maxHeight: 140)
-                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    ScrollView(.horizontal, showsIndicators: false) {
+                        HStack(spacing: 10) {
+                            ForEach(capture.images.indices, id: \.self) { index in
+                                Button { preview = Preview(id: index) } label: {
+                                    Image(uiImage: capture.images[index])
+                                        .resizable()
+                                        .scaledToFit()
+                                        .frame(height: 140)
+                                        .clipShape(RoundedRectangle(cornerRadius: 12))
+                                }
+                                .buttonStyle(.plain)
+                                .accessibilityLabel("Show picture \(index + 1) full screen")
+                            }
+                        }
                     }
-                    .buttonStyle(.plain)
-                    .accessibilityLabel("Show picture full screen")
-                    .frame(maxWidth: .infinity)
+                    .defaultScrollAnchor(capture.images.count == 1 ? .center : .leading)
 
                     if capture.isLoading, capture.isCold {
                         Label("Keep the app open. The material has to be loaded first, so this check can take over 30 seconds, and iOS may stop it if you leave.",
@@ -70,14 +78,17 @@ struct ResultView: View {
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .navigationTitle("Answers")
-            .fullScreenCover(isPresented: $showsPreview) { ImagePreview(image: capture.image) }
+            .fullScreenCover(item: $preview) { ImagePreview(image: capture.images[$0.id]) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
                 ToolbarItem(placement: .topBarTrailing) {
                     Button("Done") { dismiss() }
                 }
             }
+            .safeAreaInset(edge: .bottom) { SpeechBar() }
         }
+        .speechButtons()
+        .onAppear { if !capture.isLoading { SpeechPlayer.shared.load(capture) } }
     }
 }
 

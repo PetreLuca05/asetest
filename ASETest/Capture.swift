@@ -5,7 +5,8 @@ import UIKit
 @MainActor
 final class Capture: ObservableObject, Identifiable {
     nonisolated let id: UUID
-    let image: UIImage
+    /// In the order they were taken or picked.
+    let images: [UIImage]
     let date: Date
     let origin: PhotoOrigin
     @Published var items: [AnswerItem] = []
@@ -18,9 +19,9 @@ final class Capture: ObservableObject, Identifiable {
     /// Answers from an earlier try, shown until the new ones arrive.
     private var hasOldItems = false
 
-    init(id: UUID = UUID(), image: UIImage, date: Date, origin: PhotoOrigin) {
+    init(id: UUID = UUID(), images: [UIImage], date: Date, origin: PhotoOrigin) {
         self.id = id
-        self.image = image
+        self.images = images
         self.date = date
         self.origin = origin
     }
@@ -65,7 +66,7 @@ struct HistoryGroup: Identifiable {
 }
 
 /// Keeps every picture and its answers on the phone: one folder per capture with
-/// photo.jpg and answers.json.
+/// photo.jpg, photo-2.jpg and so on, and answers.json.
 struct HistoryStore {
     var folder = URL.applicationSupportDirectory.appending(path: "History", directoryHint: .isDirectory)
 
@@ -83,9 +84,15 @@ struct HistoryStore {
     @MainActor func add(_ capture: Capture) throws {
         let place = folder.appending(path: capture.id.uuidString, directoryHint: .isDirectory)
         try FileManager.default.createDirectory(at: place, withIntermediateDirectories: true)
-        guard let jpeg = capture.image.jpegData(compressionQuality: 0.9) else { throw CocoaError(.fileWriteUnknown) }
-        try jpeg.write(to: place.appending(path: "photo.jpg"), options: .atomic)
+        for (index, image) in capture.images.enumerated() {
+            guard let jpeg = image.jpegData(compressionQuality: 0.9) else { throw CocoaError(.fileWriteUnknown) }
+            try jpeg.write(to: photo(index, in: place), options: .atomic)
+        }
         try update(capture)
+    }
+
+    private func photo(_ index: Int, in place: URL) -> URL {
+        place.appending(path: index == 0 ? "photo.jpg" : "photo-\(index + 1).jpg")
     }
 
     @MainActor func update(_ capture: Capture) throws {
@@ -101,10 +108,11 @@ struct HistoryStore {
         let places = (try? FileManager.default.contentsOfDirectory(at: folder, includingPropertiesForKeys: nil)) ?? []
         return places.compactMap { place -> Capture? in
             guard let id = UUID(uuidString: place.lastPathComponent),
-                  let image = UIImage(contentsOfFile: place.appending(path: "photo.jpg").path),
                   let data = try? Data(contentsOf: place.appending(path: "answers.json")),
                   let saved = try? JSONDecoder().decode(Saved.self, from: data) else { return nil }
-            let capture = Capture(id: id, image: image, date: saved.date, origin: saved.origin ?? .camera)
+            let images = (0..<ServerClient.maxPictures).compactMap { UIImage(contentsOfFile: photo($0, in: place).path) }
+            guard !images.isEmpty else { return nil }
+            let capture = Capture(id: id, images: images, date: saved.date, origin: saved.origin ?? .camera)
             capture.items = saved.items
             // Still marked as running: the app was closed in the middle of it.
             capture.finish(error: saved.error, isInterrupted: !saved.isFinished || saved.isInterrupted == true)

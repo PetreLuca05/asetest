@@ -51,11 +51,12 @@ export function share(part: number, parts: number): string {
   return `The test is shared between ${parts} helpers. Use the printed question numbers; a question without a visible number has the number that fits its place. Write only the questions numbered ${numbers} and so on, and skip all the others completely. If the picture has none of these, write only NONE.`;
 }
 
-export function request(origin: Origin, strict = false, part = 0, parts = 1): string {
+export function request(origin: Origin, strict = false, part = 0, parts = 1, pictures = 1): string {
   const task = origin === "gallery"
     ? "Answer this practice test."
     : `Mark the student's own work on this test. ${MARKING}\nUse OUTSIDE only for questions the student did answer.`;
-  return [task, strict && (origin === "gallery" ? LETTERS : "") + MATERIAL_FIRST, parts > 1 && share(part, parts)].filter(Boolean).join("\n\n");
+  const several = pictures > 1 && `The test is on ${pictures} pictures, in order. Treat them as one test. If a question continues on the next picture or is on two pictures, write it once.`;
+  return [task, several, strict && (origin === "gallery" ? LETTERS : "") + MATERIAL_FIRST, parts > 1 && share(part, parts)].filter(Boolean).join("\n\n");
 }
 
 export function fallbackRequest(origin: Origin, question: string): string {

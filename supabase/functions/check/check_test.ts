@@ -99,7 +99,7 @@ const reply = (text: string, extra: unknown[] = []) => ({ content: [...extra, { 
 
 async function run(client: any, webTimeoutMs = 1000, origin: "gallery" | "camera" = "gallery") {
   const events: any[] = [];
-  await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: false, parts: 1, webTimeoutMs }, { image: "", mediaType: "image/jpeg", origin, cache: "5m", documents },
+  await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: false, parts: 1, webTimeoutMs }, { pictures: [{ data: "", mediaType: "image/jpeg" }], origin, cache: "5m", documents },
     (e) => events.push(e), new AbortController().signal);
   const final = new Map<number, Item>(events.filter((e) => e.type === "item").map((e) => [e.id, e]));
   return { events, items: [...final.values()].sort((a, b) => a.id - b.id) };
@@ -166,7 +166,7 @@ Deno.test("split answers get the printed number as ID, so the app sorts them", a
   // deno-lint-ignore no-explicit-any
   const events: any[] = [];
   await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: true, webTimeoutMs: 50, parts: 3 },
-    { image: "", mediaType: "image/jpeg", origin: "gallery", cache: "5m", documents }, (e) => events.push(e), new AbortController().signal);
+    { pictures: [{ data: "", mediaType: "image/jpeg" }], origin: "gallery", cache: "5m", documents }, (e) => events.push(e), new AbortController().signal);
   const final = new Map(events.filter((e) => e.type === "item").map((e) => [e.id, e.answer]));
   assertEquals([...final].sort((a, b) => a[0] - b[0]), [[3, "a. 3"], [16, "a. 16"], [18, "a. 18"], [21, "a. 21"], [1016, "a. again"]]);
 });
@@ -201,7 +201,7 @@ Deno.test("a split check loads the material once, then starts the other parts", 
     // deno-lint-ignore no-explicit-any
     const events: any[] = [];
     await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: true, webTimeoutMs: 50, parts: 3 },
-      { image: "", mediaType: "image/jpeg", origin: "gallery", cache: "5m", documents }, (e) => events.push(e), new AbortController().signal);
+      { pictures: [{ data: "", mediaType: "image/jpeg" }], origin: "gallery", cache: "5m", documents }, (e) => events.push(e), new AbortController().signal);
     return events;
   };
   const good = split(false), events = await go(good.client);
@@ -212,4 +212,16 @@ Deno.test("a split check loads the material once, then starts the other parts", 
   const bad = split(true), failed = await go(bad.client);
   assertEquals(bad.log.length, 1);
   assert(failed.some((e) => e.type === "error"));
+});
+
+Deno.test("several pictures go into one request, in order", async () => {
+  // deno-lint-ignore no-explicit-any
+  let content: any[] = [];
+  // deno-lint-ignore no-explicit-any
+  const client = { messages: { create: (body: any) => { content = body.messages[0].content; return Promise.resolve(fakeStream("Q: 1. X?\nA: a. 1\n")); } } } as any;
+  await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: true, webTimeoutMs: 50, parts: 1 },
+    { pictures: ["one", "two"].map((data) => ({ data, mediaType: "image/jpeg" as const })), origin: "gallery", cache: "5m", documents }, () => {}, new AbortController().signal);
+  assertEquals(content.filter((b) => b.type === "image").map((b) => b.source.data), ["one", "two"]);
+  assert(content.at(-1).text.includes("on 2 pictures"));
+  assert(!request("gallery", true, 0, 3, 1).includes("pictures, in order"));
 });

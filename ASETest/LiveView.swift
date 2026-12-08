@@ -1,32 +1,16 @@
 import SwiftUI
 
-/// The pen's live feed. Take the picture with a volume button or the pill.
+/// The pen's live feed. Take pictures with volume down or the pill, then send them together.
 /// The answer opens full screen (see RootView's .fullScreenCover).
 struct LiveView: View {
     @ObservedObject var vm: CaptureViewModel
-    @State private var toast: Toast?
-
-    private struct Toast: Equatable {
-        let id = UUID()   // a repeat press restarts the timer
-        let text: String
-        let icon: String
-    }
 
     var body: some View {
         ZStack(alignment: .bottom) {
             MJPEGView(stream: vm.stream)
                 .ignoresSafeArea()
             VStack(spacing: 12) {
-                if let toast {
-                    Label(toast.text, systemImage: toast.icon)
-                        .font(.subheadline.weight(.medium))
-                        .foregroundStyle(.white)
-                        .padding(.horizontal, 16)
-                        .padding(.vertical, 10)
-                        .background(.ultraThinMaterial, in: Capsule())
-                        .allowsHitTesting(false)
-                        .transition(.move(edge: .bottom).combined(with: .opacity))
-                }
+                PendingPictures(vm: vm)
                 SelectedChapter()
                 pill
             }
@@ -35,13 +19,7 @@ struct LiveView: View {
         }
         .background(Color.black)
         // Invisible host for the hardware buttons.
-        .overlay(VolumeButtonCapture { volumePressed() }.allowsHitTesting(false))
-        .animation(.easeOut(duration: 0.2), value: toast)
-        .task(id: toast) {
-            guard toast != nil else { return }
-            try? await Task.sleep(for: .seconds(2))
-            if !Task.isCancelled { toast = nil }
-        }
+        .overlay(CaptureButtons(take: vm.takePen, send: vm.sendPending))
         // The app opens on this tab, so wait until the pen is really there.
         .onReceive(vm.stream.$isConnected.removeDuplicates()) { if $0 { vm.prepareMaterial() } }
         .whileOnScreen(start: vm.startPen, stop: vm.stopPen)
@@ -54,12 +32,12 @@ struct LiveView: View {
                 Text(vm.status.label)
                     .font(.subheadline.weight(.semibold))
                     .lineLimit(2)
-                Label("Press a volume button or tap", systemImage: "speaker.wave.2.fill")
+                Label("Volume down: picture. Volume up: send", systemImage: "speaker.wave.2.fill")
                     .font(.caption)
                     .foregroundStyle(.secondary)
             }
             Spacer(minLength: 0)
-            Button(action: vm.capturePen) {
+            Button(action: vm.takePen) {
                 ZStack {
                     Circle().stroke(.white, lineWidth: 3)
                     if vm.status == .reading {
@@ -88,17 +66,65 @@ struct LiveView: View {
         case .error:    return .red
         }
     }
+}
 
-    private func volumePressed() {
-        if vm.status == .reading {
-            toast = Toast(text: "Still reading the last picture", icon: "hourglass")
-            return
+/// Volume down, or Camera Control with the phone's camera, takes a picture. Volume up sends them.
+struct CaptureButtons: View {
+    let take: () -> Void
+    let send: () -> Void
+
+    var body: some View {
+        VolumeButtons { press in
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred()
+            switch press {
+            case .down, .holdDown: take()
+            case .up, .holdUp:     send()
+            }
         }
-        vm.capturePen()
-        // Moves to .reading only if there was something to send.
-        toast = vm.status == .reading
-            ? Toast(text: "Picture captured", icon: "checkmark.circle.fill")
-            : Toast(text: vm.errorText ?? "Nothing captured", icon: "exclamationmark.triangle.fill")
+        .allowsHitTesting(false)
+    }
+}
+
+/// The pictures taken so far, with Send. Tap one to remove it.
+struct PendingPictures: View {
+    @ObservedObject var vm: CaptureViewModel
+
+    var body: some View {
+        if !vm.pending.isEmpty {
+            HStack(spacing: 12) {
+                ScrollView(.horizontal, showsIndicators: false) {
+                    HStack(spacing: 8) {
+                        ForEach(Array(vm.pending.enumerated()), id: \.offset) { index, picture in
+                            Button { vm.removePending(at: index) } label: {
+                                Image(uiImage: picture)
+                                    .resizable()
+                                    .scaledToFill()
+                                    .frame(width: 46, height: 60)
+                                    .clipShape(RoundedRectangle(cornerRadius: 8))
+                                    .overlay(alignment: .topTrailing) {
+                                        Image(systemName: "xmark.circle.fill")
+                                            .font(.footnote)
+                                            .foregroundStyle(.white, .black.opacity(0.7))
+                                            .padding(2)
+                                    }
+                            }
+                            .accessibilityLabel("Remove picture \(index + 1)")
+                        }
+                    }
+                }
+                Button(action: vm.sendPending) {
+                    Label("Send \(vm.pending.count)", systemImage: "paperplane.fill")
+                        .font(.subheadline.weight(.semibold))
+                        .padding(.horizontal, 14)
+                        .frame(minHeight: 44)
+                        .background(.white, in: Capsule())
+                        .foregroundStyle(.black)
+                }
+                .disabled(vm.status == .reading)
+            }
+            .padding(10)
+            .background(.ultraThinMaterial, in: RoundedRectangle(cornerRadius: 18))
+        }
     }
 }
 

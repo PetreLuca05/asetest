@@ -6,15 +6,16 @@ Supabase server asks the **Claude API**, using the converted class PDFs. SwiftUI
 
 ## Tabs
 
-1. **Live** — the pen's live video. Take the picture with a **volume button** or
-   the shutter in the bottom **pill**, which also shows the status.
+1. **Live** — the pen's live video. Take pictures with **volume down** or the shutter
+   in the bottom **pill**, which also shows the status. **Volume up** or Send sends them.
 2. **Debug** — try the app without the pen: take a picture with the phone camera
-   or upload one from the gallery. Lens buttons and torch, pinch to zoom, tap to
+   or upload up to 10 from the gallery. Lens buttons and torch, pinch to zoom, tap to
    focus, hold to lock focus/exposure, drag up/down after a tap for brightness.
    Camera Control works too (iOS 18+, iPhone 16 and later).
 3. **History** — every picture and its answers, kept on the phone and **foldered
    by day**. Tap any shot to reopen its answer.
-4. **Memory** — which chapter to check against (or all), how long Claude keeps the
+4. **Controls** — reading the answers aloud: question, speed, volume, play/pause.
+5. **Memory** — which chapter to check against (or all), how long Claude keeps the
    material ready (5 minutes or 1 hour), and the PDFs on the phone, for reading.
 
 The answers open full screen as soon as a picture is sent and fill in as they
@@ -28,6 +29,24 @@ picture. The load is billed even if no picture is sent, and is skipped if the sa
 chapter was loaded in the last few minutes. There are at most 15 of these early loads
 a day (`EarlyLoads.dailyLimit`). With "All chapters" selected nothing is loaded early,
 and opening the app alone never loads anything.
+
+Up to 10 pictures go out together as one check, in order.
+
+Answers are read aloud in Romanian when they are ready (can be turned off). Every change
+is also said aloud. While an answer or the Controls tab is open:
+
+| Button | Does |
+|---|---|
+| Action button | next control: question, speed, volume, play/pause |
+| Volume up / down | more / less, or next / previous question |
+| Slide on Camera Control | changes the value |
+| Click Camera Control | same as volume down: iOS doesn't tell them apart |
+| Hold volume up / hold volume down | next control / play or pause (needs Camera Control on) |
+
+Action button setup: iPhone Settings → Action Button → Shortcut → this app → "Next
+control". iOS only passes on Camera Control while the camera runs, so the camera is on
+with these screens; the Controls tab can turn that off. The buttons and the voice work
+only with the app open and the screen on.
 
 Gallery uploads are practice tests: every question gets answered, and questions the
 material doesn't cover go to general knowledge or web search. Camera pictures (pen
@@ -112,9 +131,12 @@ ASETest/
   DebugView.swift         tab 2: phone camera + gallery upload
   HistoryView.swift       tab 3: captures foldered by day (List/DisclosureGroup)
   ResultView.swift        full-screen answer (fullScreenCover content)
+  ControlsView.swift      tab 4: reading controls, also the bar under the answers
+  SpeechPlayer.swift      reads the answers and says every change
+  SpeechButtons.swift     Action button, volume buttons, Camera Control
   AnswerItem.swift        one question, answer, confidence and source
   ImagePreview.swift      full-screen picture with zoom and panning
-  MemoryView.swift        tab 4: chapter, cache, class PDFs
+  MemoryView.swift        tab 5: chapter, cache, class PDFs
   MemoryStore.swift       stores the PDFs, enforces limits
   Capture.swift           Capture + HistoryGroup models, saved history
   MJPEGStream.swift       MJPEG-over-HTTP reader -> UIImage
@@ -123,7 +145,7 @@ ASETest/
   PhoneCameraView.swift   phone feed, focus gestures, lens buttons
   CameraControls.swift    zoom, focus, exposure, torch
   CaptureViewModel.swift  status machine, capture flow, history
-  VolumeButtonCapture.swift  hardware volume button -> capture
+  VolumeButtonCapture.swift  volume buttons and Camera Control clicks
   Background.swift        background time, notifications, camera pausing
   ServerClient.swift      talks to the server, app token in the Keychain
   Config.swift            server and pen URLs

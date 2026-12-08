@@ -27,6 +27,8 @@ final class CaptureViewModel: ObservableObject {
 
     @Published var status: Status = .waiting
     @Published var history: [Capture] = []
+    /// Camera pictures that go out together with the next Send.
+    @Published private(set) var pending: [UIImage] = []
     /// Drives the native .fullScreenCover: set it to show Claude's answer.
     @Published var presentedCapture: Capture?
 
@@ -35,7 +37,13 @@ final class CaptureViewModel: ObservableObject {
     let memory = MemoryStore()
     private let store = HistoryStore()
 
-    init() { history = store.load() }
+    private let speech = SpeechPlayer.shared
+
+    init() {
+        history = store.load()
+        // Ready for the Controls tab and the Action button, but silent.
+        if let last = history.first { speech.load(last) }
+    }
 
     var errorText: String? {
         if case .error(let e) = status { return e }
@@ -66,32 +74,59 @@ final class CaptureViewModel: ObservableObject {
     }
     func stopPhone() { phoneCamera.stop() }
 
-    func capturePen() { check(stream.image, origin: .camera) }
-    func capturePhone() { check(phoneCamera.image, origin: .camera) }
+    func takePen() { take(stream.image) }
+    func takePhone() { take(phoneCamera.image) }
 
-    /// A practice test picked from the gallery: blank questions get answered too.
-    /// Camera captures only check answers the student already gave.
-    func upload(_ item: PhotosPickerItem) async {
-        guard let data = try? await item.loadTransferable(type: Data.self),
-              let photo = UIImage(data: data) else {
-            if status != .reading { status = .error("Could not open that photo") }
-            return
+    private func take(_ picture: UIImage?) {
+        speech.silence()
+        guard let picture else {
+            status = status == .reading ? status : .error("No picture from the camera yet")
+            return speech.say("Nu am imagine de la cameră")
         }
-        // History keeps the picture in memory, so don't hold a 48 MP original.
-        check(photo.downscaled(maxEdge: ServerClient.maxImageEdge), origin: .gallery)
+        guard pending.count < ServerClient.maxPictures else { return speech.say("Ai deja \(pending.count) poze. Trimite-le") }
+        clearError()
+        pending.append(picture)
+        speech.say("Poza \(pending.count)")
+    }
+
+    func removePending(at index: Int) {
+        guard pending.indices.contains(index) else { return }
+        pending.remove(at: index)
+        speech.say(pending.isEmpty ? "Poză ștearsă. Nu mai sunt poze" : "Poză ștearsă. Au rămas \(pending.count)")
+    }
+
+    /// The pictures of one test: they are checked together, as one check.
+    func sendPending() {
+        guard status != .reading else { return speech.say("Încă citesc testul anterior") }
+        guard !pending.isEmpty else { return speech.say("Nicio poză de trimis") }
+        let pictures = pending
+        pending = []
+        check(pictures, origin: .camera)
+    }
+
+    /// The pictures of a practice test picked from the gallery: blank questions get answered too.
+    /// Camera captures only check answers the student already gave.
+    func upload(_ items: [PhotosPickerItem]) async {
+        var photos: [UIImage] = []
+        for item in items {
+            guard let data = try? await item.loadTransferable(type: Data.self), let photo = UIImage(data: data) else {
+                // Sending the others would leave out questions without anyone noticing.
+                if status != .reading { status = .error("Could not open photo \(photos.count + 1) of \(items.count). Nothing was sent") }
+                return speech.say("Nu am putut deschide o poză. Nu am trimis nimic")
+            }
+            // History keeps the picture in memory, so don't hold a 48 MP original.
+            photos.append(photo.downscaled(maxEdge: ServerClient.maxImageEdge))
+        }
+        check(photos, origin: .gallery)
     }
 
     private func clearError() {
         if errorText != nil { status = .waiting }
     }
 
-    private func check(_ picture: UIImage?, origin: PhotoOrigin) {
-        guard status != .reading else { return }
-        guard let frame = picture else {
-            status = .error("No picture from the camera yet")
-            return
-        }
-        let shot = Capture(image: frame, date: Date(), origin: origin)
+    private func check(_ pictures: [UIImage], origin: PhotoOrigin) {
+        guard status != .reading, !pictures.isEmpty else { return }
+        let shot = Capture(images: pictures, date: Date(), origin: origin)
         history.insert(shot, at: 0)
         Task {
             // The gallery is still sliding away, and iOS drops a screen opened on
@@ -119,7 +154,10 @@ final class CaptureViewModel: ObservableObject {
         status = .reading
         shot.begin()
         // The phone must not lock itself in the middle of a check.
-        UIApplication.shared.isIdleTimerDisabled = true
+        KeepAwake.set("check", true)
+        speech.silence()
+        speech.load(shot)   // so Play can't read the previous test
+        speech.say(shot.images.count == 1 ? "Trimit poza" : "Trimit \(shot.images.count) poze")
         var saveError: String?
         do { try save(store) } catch { saveError = error.localizedDescription }
 
@@ -131,7 +169,7 @@ final class CaptureViewModel: ObservableObject {
         func end(error: String? = nil, isInterrupted: Bool = false) {
             guard !isOver else { return }
             isOver = true
-            UIApplication.shared.isIdleTimerDisabled = false
+            KeepAwake.set("check", false)
             shot.finish(error: error, isInterrupted: isInterrupted)
             if saveError == nil {
                 do { try store.update(shot) } catch { saveError = error.localizedDescription }
@@ -144,7 +182,11 @@ final class CaptureViewModel: ObservableObject {
             } else {
                 status = error.map { .error($0) } ?? .response
             }
-            guard UIApplication.shared.applicationState == .background else { return time.end() }
+            speech.load(shot)
+            guard UIApplication.shared.applicationState == .background else {
+                announce(failed: error != nil)
+                return time.end()
+            }
             let text = error == nil && !isInterrupted ? "Check finished" : "Check failed"
             Notifier.shared.post(text, for: shot.id) { time.end() }
             // In case iOS never confirms the notification.
@@ -160,7 +202,7 @@ final class CaptureViewModel: ObservableObject {
         request = Task {
             shot.isCold = await CacheWarmer.shared.isCold(settings)
             do {
-                try await ServerClient.check(shot.image, origin: shot.origin, settings: settings) { item in
+                try await ServerClient.check(shot.images, origin: shot.origin, settings: settings) { item in
                     guard !isOver else { return }
                     shot.update(item)
                     // Keeps what is ready even if the app gets closed. end() reports errors.
@@ -170,6 +212,18 @@ final class CaptureViewModel: ObservableObject {
             } catch {
                 end(error: error.localizedDescription)
             }
+        }
+    }
+
+    private func announce(failed: Bool) {
+        let count = speech.paragraphs.count
+        let answers = count == 1 ? "un răspuns" : "\(count) răspunsuri"
+        if failed {
+            speech.say(count == 0 ? "Verificarea a eșuat" : "Verificarea s-a oprit. Am doar \(answers)")
+        } else if UserDefaults.standard.object(forKey: SpeechPlayer.autoplayKey) as? Bool ?? true {
+            speech.start(announcing: "Gata, \(answers)")
+        } else {
+            speech.say("Gata, \(answers)")
         }
     }
 
