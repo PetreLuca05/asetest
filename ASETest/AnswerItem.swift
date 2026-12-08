@@ -19,7 +19,7 @@ struct AnswerItem: Codable, Identifiable, Equatable {
         let links: [Link]?
     }
 
-    let id: Int
+    var id: Int
     let question: String
     let answer: String
     let confidence: Int?

@@ -9,27 +9,65 @@ enum PhotoOrigin: String, Codable {
 
 /// What to check against, chosen in the Memory tab.
 struct CheckSettings: Equatable, Sendable {
+    /// Whether the PDFs on this iPhone are used instead of a class on the server.
+    static let localKey = "uses local material"
+    static let courseKey = "course"
     static let chapterKey = "chapter"
+    /// The size of the choice, saved with it so the estimates work without the server.
+    static let charactersKey = "material characters"
+    static let firstCourse = "Tehnica operațiunilor de comerț exterior"
     static let cacheKey = "cache"
 
-    var chapter: String   // empty = all chapters
+    var isLocal: Bool
+    var course: String
+    var chapter: String   // empty = the whole class, without its long reading
     var cache: String     // "5m" or "1h"
 
-    /// Roughly. Single chapters have 30,000 to 65,000.
-    var materialTokens: Int { chapter.isEmpty ? 330_000 : 50_000 }
+    var characters: Int
+
+    var materialTokens: Int { Self.tokens(characters) }
+    /// Measured on one class: 770,000 characters were 325,000 tokens.
+    static func tokens(_ characters: Int) -> Int { Int(Double(characters) / 2.37) }
 
     static var current: CheckSettings {
         let defaults = UserDefaults.standard
-        return CheckSettings(chapter: defaults.string(forKey: chapterKey) ?? "",
-                             cache: defaults.string(forKey: cacheKey) ?? "5m")
+        if defaults.bool(forKey: localKey) {
+            // The files stand for the class: other files have to be loaded again.
+            return CheckSettings(isLocal: true, course: defaults.string(forKey: LocalMaterial.filesKey) ?? "", chapter: "",
+                                 cache: defaults.string(forKey: cacheKey) ?? "5m",
+                                 characters: defaults.integer(forKey: LocalMaterial.charactersKey))
+        }
+        return CheckSettings(isLocal: false, course: defaults.string(forKey: courseKey) ?? firstCourse,
+                             chapter: defaults.string(forKey: chapterKey) ?? "",
+                             cache: defaults.string(forKey: cacheKey) ?? "5m",
+                             characters: defaults.object(forKey: charactersKey) as? Int ?? 770_000)
     }
 }
 
-struct Chapter: Decodable, Identifiable {
+/// A part of a class, as the server lists them.
+struct Chapter: Codable, Identifiable {
+    let year: Int
+    let semester: Int
+    let course: String
     let chapter: String
+    /// A book or magazine that is only used when it is chosen.
+    let optional: Bool
     let files: Int
     let pages: Int
-    var id: String { chapter }
+    let characters: Int
+    var id: String { course + "|" + chapter }
+}
+
+/// A document of a class on the server.
+struct CloudFile: Decodable, Identifiable {
+    let chapter: String
+    let optional: Bool
+    let file: String
+    let pages: Int
+    /// nil = only its text is on the server.
+    let pdfBytes: Int?
+    var id: String { file }
+    var name: String { file.hasSuffix(".pdf") ? String(file.dropLast(4)) : file }
 }
 
 /// Sends photos to the app's server and hands over the answers as they arrive.
@@ -50,9 +88,40 @@ enum ServerClient {
     static func edge(for count: Int) -> CGFloat { count > 3 ? 2000 : maxImageEdge }
 
     static func chapters() async throws -> [Chapter] {
-        let (data, response) = try await URLSession.shared.data(for: request("chapters", method: "GET"))
+        let (data, response) = try await URLSession.shared.data(for: request("courses", method: "GET"))
         try verify(response, body: data)
         return try JSONDecoder().decode([Chapter].self, from: data)
+    }
+
+    static func files(of course: String) async throws -> [CloudFile] {
+        var req = try request("files", method: "GET")
+        req.url?.append(queryItems: [.init(name: "course", value: course)])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try verify(response, body: data)
+        let decoder = JSONDecoder()
+        decoder.keyDecodingStrategy = .convertFromSnakeCase
+        return try decoder.decode([CloudFile].self, from: data)
+    }
+
+    /// Downloads a PDF, unless it was opened before. iOS deletes these when it needs the space.
+    static func pdf(_ file: CloudFile, of course: String) async throws -> URL {
+        let safe = { (s: String) in s.replacingOccurrences(of: "/", with: "-") }
+        let folder = URL.cachesDirectory.appending(path: "CloudPDFs/\(safe(course))", directoryHint: .isDirectory)
+        let target = folder.appending(path: safe(file.file))
+        let bytes = try? target.resourceValues(forKeys: [.fileSizeKey]).fileSize
+        if let bytes, bytes == file.pdfBytes { return target }
+
+        struct Link: Decodable { let url: URL }
+        var req = try request("pdf", method: "GET")
+        req.url?.append(queryItems: [.init(name: "course", value: course), .init(name: "file", value: file.file)])
+        let (data, response) = try await URLSession.shared.data(for: req)
+        try verify(response, body: data)
+        let (download, answer) = try await URLSession.shared.download(from: JSONDecoder().decode(Link.self, from: data).url)
+        try verify(answer, body: Data())
+        try FileManager.default.createDirectory(at: folder, withIntermediateDirectories: true)
+        try? FileManager.default.removeItem(at: target)
+        try FileManager.default.moveItem(at: download, to: target)
+        return target
     }
 
     /// Loads the material into Claude's cache without answering anything.
@@ -65,6 +134,7 @@ enum ServerClient {
     static func check(_ images: [UIImage], origin: PhotoOrigin, settings: CheckSettings,
                       onItem: @MainActor (AnswerItem) -> Void) async throws {
         let photos = try encode(images)
+        let own = settings.isLocal ? try await LocalMaterial.encoded() : nil
         var req = try request("", settings: settings, origin: origin)
         let boundary = UUID().uuidString
         req.setValue("multipart/form-data; boundary=\(boundary)", forHTTPHeaderField: "Content-Type")
@@ -72,6 +142,11 @@ enum ServerClient {
         for (index, photo) in photos.enumerated() {
             body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"photo\"; filename=\"\(index + 1).jpg\"\r\nContent-Type: image/jpeg\r\n\r\n".utf8))
             body.append(photo)
+            body.append(Data("\r\n".utf8))
+        }
+        if let own {
+            body.append(Data("--\(boundary)\r\nContent-Disposition: form-data; name=\"material\"; filename=\"material.json\"\r\nContent-Type: application/json\r\n\r\n".utf8))
+            body.append(own)
             body.append(Data("\r\n".utf8))
         }
         body.append(Data("--\(boundary)--\r\n".utf8))
@@ -123,8 +198,10 @@ enum ServerClient {
         }
         var url = path.isEmpty ? Config.serverURL : Config.serverURL.appending(path: path)
         if let settings {
-            url.append(queryItems: [.init(name: "chapter", value: settings.chapter),
-                                    .init(name: "cache", value: settings.cache)])
+            if !settings.isLocal {
+                url.append(queryItems: [.init(name: "course", value: settings.course), .init(name: "chapter", value: settings.chapter)])
+            }
+            url.append(queryItems: [.init(name: "cache", value: settings.cache)])
         }
         if let origin { url.append(queryItems: [.init(name: "origin", value: origin.rawValue)]) }
         var req = URLRequest(url: url)
@@ -151,10 +228,14 @@ actor CacheWarmer {
     // Kept between launches, so reopening the app doesn't load again.
     private let defaults = UserDefaults.standard
 
-    /// Only for a single chapter: loading all of them costs several times more, so
+    /// Only for a small part of a class: loading all of it costs several times more, so
     /// that waits for a real picture.
+    static func loadsEarly(_ settings: CheckSettings) -> Bool {
+        !settings.isLocal && !settings.chapter.isEmpty && settings.materialTokens <= 100_000
+    }
+
     func warm(_ settings: CheckSettings) {
-        guard !settings.chapter.isEmpty, warming == nil, !Self.isWarm(settings),
+        guard Self.loadsEarly(settings), warming == nil, !Self.isWarm(settings),
               EarlyLoads.today < EarlyLoads.dailyLimit else { return }
         EarlyLoads.add()   // before sending: a load that fails on the way back is still billed
         warming = Task {
@@ -182,7 +263,7 @@ actor CacheWarmer {
     }
 
     private static func key(_ settings: CheckSettings) -> String {
-        "warm until|\(settings.cache)|\(settings.chapter)"
+        "warm until|\(settings.cache)|\(settings.isLocal ? "local|" : "")\(settings.course)|\(settings.chapter)"
     }
 }
 

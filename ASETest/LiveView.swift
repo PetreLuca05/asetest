@@ -4,6 +4,8 @@ import SwiftUI
 /// The answer opens full screen (see RootView's .fullScreenCover).
 struct LiveView: View {
     @ObservedObject var vm: CaptureViewModel
+    var user = CaptureViewModel.CameraUser.tab
+    @State private var showsMemory = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -11,18 +13,18 @@ struct LiveView: View {
                 .ignoresSafeArea()
             VStack(spacing: 12) {
                 PendingPictures(vm: vm)
-                SelectedChapter()
                 pill
             }
             .padding(.horizontal)
             .padding(.bottom, 16)
         }
+        .overlay(alignment: .top) { CameraTopBar(vm: vm, user: user, showsMemory: $showsMemory).padding(.horizontal).padding(.top, 8) }
         .background(Color.black)
-        // Invisible host for the hardware buttons.
-        .overlay(CaptureButtons(take: vm.takePen))
+        // Invisible host for the hardware buttons. A sheet leaves this screen in place, so it has to go.
+        .overlay { if !showsMemory { CaptureButtons(take: vm.takePen) } }
         // The app opens on this tab, so wait until the pen is really there.
         .onReceive(vm.stream.$isConnected.removeDuplicates()) { if $0 { vm.prepareMaterial() } }
-        .whileOnScreen(start: vm.startPen, stop: vm.stopPen)
+        .whileOnScreen(start: { vm.startPen(for: user) }, stop: { vm.stopPen(for: user) })
     }
 
     private var pill: some View {
@@ -130,16 +132,43 @@ struct PendingPictures: View {
     }
 }
 
+/// The selected class, which opens Memory, and the sound button.
+struct CameraTopBar: View {
+    let vm: CaptureViewModel
+    let user: CaptureViewModel.CameraUser
+    @Binding var showsMemory: Bool
+
+    var body: some View {
+        HStack(spacing: 8) {
+            Button {
+                // Inside a chat there are no tabs, and leaving would lose its unsent pictures.
+                if user == .tab { vm.tab = .memory } else { showsMemory = true }
+            } label: {
+                SelectedChapter()
+            }
+            .buttonStyle(.plain)
+            .accessibilityHint("Opens Memory")
+            SoundButton()
+                .foregroundStyle(.white)
+                .background(.ultraThinMaterial, in: Circle())
+        }
+        .sheet(isPresented: $showsMemory) { MemoryView(store: vm.memory, isSheet: true) }
+    }
+}
+
 /// What the next check uses, and whether it is loaded before there is a picture.
 struct SelectedChapter: View {
+    @AppStorage(CheckSettings.localKey) private var isLocal = false
+    @AppStorage(CheckSettings.courseKey) private var course = CheckSettings.firstCourse
     @AppStorage(CheckSettings.chapterKey) private var chapter = ""
 
     var body: some View {
         VStack(spacing: 2) {
-            Label(chapter.isEmpty ? "All chapters" : chapter, systemImage: "books.vertical")
+            Label(isLocal ? "PDFs on this iPhone" : chapter.isEmpty ? course : "\(course): \(chapter)",
+                  systemImage: isLocal ? "iphone" : "books.vertical")
                 .font(.footnote.weight(.semibold))
                 .lineLimit(1)
-            if chapter.isEmpty {
+            if !CacheWarmer.loadsEarly(.current) {
                 Text("Loads when you send a picture")
                     .font(.caption2)
                     .foregroundStyle(.white.opacity(0.7))
@@ -148,7 +177,8 @@ struct SelectedChapter: View {
         .foregroundStyle(.white)
         .padding(.horizontal, 14)
         .padding(.vertical, 7)
+        .frame(minHeight: 44)
         .background(.ultraThinMaterial, in: Capsule())
-        .allowsHitTesting(false)
+        .contentShape(Capsule())
     }
 }

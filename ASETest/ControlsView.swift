@@ -5,7 +5,6 @@ struct ControlsView: View {
     let canTest: Bool
     let onTest: () -> Void
     @ObservedObject private var player = SpeechPlayer.shared
-    @AppStorage(SpeechPlayer.autoplayKey) private var autoplay = true
     @AppStorage(SpeechPlayer.answersOnlyKey) private var answersOnly = false
 
     var body: some View {
@@ -24,32 +23,19 @@ struct ControlsView: View {
                 }
 
                 Section {
-                    Toggle("Read answers when they're ready", isOn: $autoplay)
-                        .onChange(of: autoplay) { _, on in (on ? Cue.more : .less).play() }
+                    Toggle("Read answers aloud", isOn: Binding(get: { player.isOn }, set: { player.setOn($0) }))
                     Toggle("Read only the answers", isOn: $answersOnly)
-                        .onChange(of: answersOnly) { _, on in (on ? Cue.more : .less).play() }
                 }
 
                 Section {
-                    help("camera", "Volume up or down", "On Live and Debug: take a picture")
-                    help("camera.shutter.button", "Camera Control", "On Debug: take a picture")
+                    help("camera", "Volume up or down", "On Pen and Phone: take a picture")
+                    help("camera.shutter.button", "Camera Control", "On Phone: take a picture")
                     help("plus.forwardslash.minus", "Volume up / down", "On the answers and here: next / previous question")
                     help("button.programmable", "Action button", "Next question")
                 } header: {
                     Text("Buttons")
                 } footer: {
                     Text("To set up the Action button, open iPhone Settings → Action Button, swipe to Shortcut, choose this app and then \"Next question\". The buttons work while the app is open with the screen on.")
-                }
-
-                Section {
-                    help("arrow.up.arrow.down", "High or low beep", "More or less, next or previous")
-                    help("exclamationmark.circle", "Two low beeps", "Already at the end")
-                    help("checkmark.circle", "Three rising notes", "The answers are ready")
-                    help("xmark.circle", "One long low note", "Something didn't work")
-                } header: {
-                    Text("Sounds")
-                } footer: {
-                    Text("The voice only reads the answers.")
                 }
             }
             .navigationTitle("Controls")
@@ -111,12 +97,31 @@ private struct SettingRow: View {
     }
 }
 
-/// At the bottom of the answers: only previous and next question.
+/// Turns the voice on or off. The choice is kept when the app is closed.
+struct SoundButton: View {
+    /// In a chat, turning it on also starts reading.
+    var reads = false
+    @ObservedObject private var player = SpeechPlayer.shared
+
+    var body: some View {
+        Button { player.setOn(!player.isOn, reads: reads) } label: {
+            Image(systemName: player.isOn ? "speaker.wave.2.fill" : "speaker.slash.fill")
+                .font(.headline)
+                .frame(width: 44, height: 44)
+                .contentShape(Circle())
+        }
+        .accessibilityLabel("Read answers aloud")
+        .accessibilityValue(player.isOn ? "On" : "Off")
+    }
+}
+
+/// At the bottom of the answers: sound, previous and next question.
 struct SpeechBar: View {
     private let player = SpeechPlayer.shared
 
     var body: some View {
         HStack(spacing: 12) {
+            SoundButton(reads: true).background(.quaternary, in: Circle())
             button("Previous", "backward.end.fill", -1)
             button("Next", "forward.end.fill", 1)
         }

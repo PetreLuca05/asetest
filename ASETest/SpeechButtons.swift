@@ -15,7 +15,7 @@ private struct QuestionButtons: ViewModifier {
     func body(content: Content) -> some View {
         content
             .overlay {
-                VolumeButtons(level: { player.systemVolume }, shownLevel: player.systemVolume) { press in
+                VolumeButtons(level: { player.systemVolume }, shownLevel: player.systemVolume, isQuick: true) { press in
                     KeepAwake.extendControls()
                     UIImpactFeedbackGenerator(style: .medium).impactOccurred()
                     player.step(press == .up ? 1 : -1)

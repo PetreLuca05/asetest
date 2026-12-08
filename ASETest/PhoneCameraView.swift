@@ -26,7 +26,7 @@ struct PhoneCameraView: View {
     }
 }
 
-/// Lens buttons and torch, styled like the Camera app.
+/// Lens buttons, styled like the Camera app.
 struct PhoneCameraControls: View {
     @ObservedObject var controls: CameraControls
 
@@ -44,16 +44,6 @@ struct PhoneCameraControls: View {
                 }
                 .accessibilityLabel("\(format(lens.display))× lens")
                 .accessibilityAddTraits(selected ? .isSelected : [])
-            }
-            if controls.hasTorch {
-                Button(action: controls.toggleTorch) {
-                    Image(systemName: controls.isTorchOn ? "flashlight.on.fill" : "flashlight.off.fill")
-                        .foregroundStyle(controls.isTorchOn ? .yellow : .white)
-                        .frame(width: 44, height: 44)
-                        .background(.black.opacity(0.3), in: Circle())
-                }
-                .padding(.leading, 8)
-                .accessibilityLabel(controls.isTorchOn ? "Turn torch off" : "Turn torch on")
             }
         }
         .padding(4)

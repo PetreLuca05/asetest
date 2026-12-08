@@ -1,13 +1,11 @@
 import AVFoundation
 import UIKit
 
-/// Short sounds for the controls, so they work without looking. The voice only reads answers.
+/// The beep of the Volume buttons on the Controls tab, the app's only sound besides the voice.
 enum Cue {
     case more, less
-    /// Already at the lowest or highest value, or the first or last question.
+    /// Already at the lowest or highest level.
     case limit
-    case play, pause
-    case picture, removed, sending, ready, error
 
     /// (pitch in Hz, seconds). Pitch 0 is silence.
     private var notes: [(Double, Double)] {
@@ -15,13 +13,6 @@ enum Cue {
         case .more:           [(880, 0.07)]
         case .less:           [(587, 0.07)]
         case .limit:          [(294, 0.07), (0, 0.05), (294, 0.07)]
-        case .play:           [(523, 0.06), (784, 0.08)]
-        case .pause:          [(784, 0.06), (523, 0.08)]
-        case .picture:        [(1175, 0.05)]
-        case .removed:        [(440, 0.05), (0, 0.03), (330, 0.08)]
-        case .sending:        [(659, 0.07), (988, 0.12)]
-        case .ready:          [(659, 0.1), (831, 0.1), (988, 0.18)]
-        case .error:          [(220, 0.35)]
         }
     }
 

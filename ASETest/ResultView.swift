@@ -1,105 +1,202 @@
 import SwiftUI
+import PhotosUI
 
-/// The answers, shown full screen as soon as a picture is sent and filled
-/// in while they arrive.
+/// A conversation, shown full screen as soon as a picture is sent: the pictures and their
+/// answers, filled in while they arrive. More pictures can be added below.
 struct ResultView: View {
     @ObservedObject var capture: Capture
+    @ObservedObject var vm: CaptureViewModel
     @ObservedObject private var player = SpeechPlayer.shared
-    let canRetry: Bool
-    let onRetry: () -> Void
     @Environment(\.dismiss) private var dismiss
     @State private var preview: Preview?
+    @State private var camera: Camera?
+    @State private var showsGallery = false
+    @State private var picked: [PhotosPickerItem] = []
 
-    private struct Preview: Identifiable { let id: Int }
+    private struct Preview: Identifiable {
+        let id = UUID()
+        let image: UIImage
+    }
+    private enum Camera: Identifiable {
+        case pen, phone
+        var id: Self { self }
+    }
 
     var body: some View {
         NavigationStack {
             ScrollViewReader { scroll in
-            ScrollView {
-                VStack(alignment: .leading, spacing: 24) {
-                    // Kept small so the first answers are visible without scrolling.
-                    ScrollView(.horizontal, showsIndicators: false) {
-                        HStack(spacing: 10) {
-                            ForEach(capture.images.indices, id: \.self) { index in
-                                Button { preview = Preview(id: index) } label: {
-                                    Image(uiImage: capture.images[index])
-                                        .resizable()
-                                        .scaledToFit()
-                                        .frame(height: 140)
-                                        .clipShape(RoundedRectangle(cornerRadius: 12))
-                                }
-                                .buttonStyle(.plain)
-                                .accessibilityLabel("Show picture \(index + 1) full screen")
-                            }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 24) {
+                        ForEach(capture.batches) { batch in
+                            if batch.id > 0 { Divider() }
+                            pictures(batch).id(Self.anchor(batch.id))
+                            answers(batch)
                         }
                     }
-                    .defaultScrollAnchor(capture.images.count == 1 ? .center : .leading)
-
-                    if capture.isLoading, capture.isCold || capture.isLong {
-                        Label(capture.isCold
-                              ? "Keep the app open. The material has to be loaded first, so this check can take over 30 seconds, and iOS may stop it if you leave."
-                              : "Keep the app open. This is a long check, and iOS may stop it if you leave.",
-                              systemImage: "hourglass")
-                            .font(.subheadline)
-                            .foregroundStyle(.orange)
-                    }
-
-                    ForEach(capture.items) { item in
-                        AnswerRow(item: item, isOpenInPlayer: player.captureID == capture.id)
-                            .id(item.id)
-                    }
-
-                    if capture.isLoading {
-                        HStack(spacing: 10) {
-                            ProgressView()
-                            if capture.items.isEmpty {
-                                Text("Reading your test…").foregroundStyle(.secondary)
-                            }
-                        }
-                        .font(.subheadline)
-                    }
-                    if capture.isInterrupted {
-                        Label("Interrupted before all answers were ready", systemImage: "pause.circle.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.orange)
-                    }
-                    if let error = capture.error {
-                        Label(error, systemImage: "exclamationmark.triangle.fill")
-                            .font(.subheadline)
-                            .foregroundStyle(.red)
-                    }
-                    if !capture.isLoading, capture.isInterrupted || capture.error != nil {
-                        VStack(alignment: .leading, spacing: 6) {
-                            Button("Retry", systemImage: "arrow.clockwise", action: onRetry)
-                                .buttonStyle(.borderedProminent)
-                                .disabled(!canRetry)
-                            Text(capture.isSample ? "Runs the free test again." : "Sends the picture again and is charged as a new check.")
-                                .font(.footnote)
-                                .foregroundStyle(.secondary)
-                        }
+                    .padding()
+                    .frame(maxWidth: .infinity, alignment: .leading)
+                }
+                // Follows the voice from question to question.
+                .onReceive(player.progress.$itemID.removeDuplicates()) { id in
+                    guard let id, player.captureID == capture.id else { return }
+                    withAnimation { scroll.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
+                }
+                // Pictures were added: back from the camera, to where their answers will be.
+                .onChange(of: capture.batches.count) { _, count in
+                    camera = nil
+                    Task {
+                        try? await Task.sleep(for: .milliseconds(300))
+                        withAnimation { scroll.scrollTo(Self.anchor(count - 1), anchor: .top) }
                     }
                 }
-                .padding()
-                .frame(maxWidth: .infinity, alignment: .leading)
-            }
-            // Follows the voice from question to question.
-            .onReceive(player.progress.$itemID.removeDuplicates()) { id in
-                guard let id, player.captureID == capture.id else { return }
-                withAnimation { scroll.scrollTo(id, anchor: UnitPoint(x: 0.5, y: 0.3)) }
-            }
             }
             .navigationTitle(capture.isSample ? "Test" : "Answers")
-            .fullScreenCover(item: $preview) { ImagePreview(image: capture.images[$0.id]) }
+            .fullScreenCover(item: $preview) { ImagePreview(image: $0.image) }
             .navigationBarTitleDisplayMode(.inline)
             .toolbar {
-                ToolbarItem(placement: .topBarTrailing) {
-                    Button("Done") { dismiss() }
+                ToolbarItem(placement: .topBarLeading) {
+                    Button("Close", systemImage: "xmark") { dismiss() }
+                }
+                if !capture.isSample {
+                    ToolbarItem(placement: .topBarTrailing) { addMenu }
                 }
             }
-            .safeAreaInset(edge: .bottom) { SpeechBar() }
+            .safeAreaInset(edge: .bottom) {
+                VStack(spacing: 8) {
+                    if let problem = vm.pictureProblem {
+                        Label(problem, systemImage: "exclamationmark.triangle.fill")
+                            .font(.footnote)
+                            .foregroundStyle(.red)
+                            .padding(10)
+                            .background(.bar, in: RoundedRectangle(cornerRadius: 12))
+                    }
+                    PendingPictures(vm: vm).padding(.horizontal)
+                    SpeechBar()
+                }
+            }
         }
         .questionButtons()
-        .onAppear { if !capture.isLoading { SpeechPlayer.shared.load(capture) } }
+        .fullScreenCover(item: $camera) { camera in
+            NavigationStack {
+                Group {
+                    switch camera {
+                    case .pen:   LiveView(vm: vm, user: .conversation)
+                    case .phone: DebugView(vm: vm, user: .conversation)
+                    }
+                }
+                .navigationTitle("Add pictures")
+                .navigationBarTitleDisplayMode(.inline)
+                .toolbar {
+                    ToolbarItem(placement: .topBarTrailing) {
+                        Button("Close") { self.camera = nil }
+                    }
+                }
+            }
+        }
+        .photosPicker(isPresented: $showsGallery, selection: $picked, maxSelectionCount: ServerClient.maxPictures,
+                      selectionBehavior: .ordered, matching: .images)
+        .onChange(of: picked) { _, items in
+            guard !items.isEmpty else { return }
+            picked = []   // so the same photos can be picked again
+            Task { await vm.upload(items) }
+        }
+        .onAppear { SpeechPlayer.shared.load(capture) }
+    }
+
+    private static func anchor(_ batch: Int) -> String { "batch \(batch)" }
+
+    private var addMenu: some View {
+        Menu {
+            Button("Pen", systemImage: "pencil") { open(.pen) }
+            Button("Phone", systemImage: "iphone") { open(.phone) }
+            Button("Gallery", systemImage: "photo.on.rectangle") {
+                vm.prepareMaterial()
+                showsGallery = true
+            }
+        } label: {
+            Label("Add pictures", systemImage: "plus").foregroundStyle(.white)
+        }
+        // iOS's own tinted toolbar button.
+        .menuStyle(.button)
+        .buttonStyle(.borderedProminent)
+        .tint(.blue)
+        .disabled(vm.status == .reading)
+    }
+
+    private func open(_ new: Camera) {
+        player.silence()
+        camera = new
+    }
+
+    /// Kept small so the first answers are visible without scrolling.
+    private func pictures(_ batch: Capture.Batch) -> some View {
+        ScrollView(.horizontal, showsIndicators: false) {
+            HStack(spacing: 10) {
+                ForEach(batch.images.indices, id: \.self) { index in
+                    Button { preview = Preview(image: batch.images[index]) } label: {
+                        Image(uiImage: batch.images[index])
+                            .resizable()
+                            .scaledToFit()
+                            .frame(height: 140)
+                            .clipShape(RoundedRectangle(cornerRadius: 12))
+                    }
+                    .buttonStyle(.plain)
+                    .accessibilityLabel("Show picture \(index + 1) full screen")
+                }
+            }
+        }
+        .defaultScrollAnchor(batch.images.count == 1 ? .center : .leading)
+    }
+
+    @ViewBuilder private func answers(_ batch: Capture.Batch) -> some View {
+        let items = capture.items(in: batch.id)
+        let isLoading = capture.running == batch.id
+
+        if isLoading, capture.isCold || capture.isLong {
+            Label(capture.isCold
+                  ? "Keep the app open. The material has to be loaded first, so this check can take over 30 seconds, and iOS may stop it if you leave."
+                  : "Keep the app open. This is a long check, and iOS may stop it if you leave.",
+                  systemImage: "hourglass")
+                .font(.subheadline)
+                .foregroundStyle(.orange)
+        }
+
+        ForEach(items) { item in
+            AnswerRow(item: item, isOpenInPlayer: player.captureID == capture.id)
+                .id(item.id)
+        }
+
+        if isLoading {
+            HStack(spacing: 10) {
+                ProgressView()
+                if items.isEmpty {
+                    Text("Reading your test…").foregroundStyle(.secondary)
+                }
+            }
+            .font(.subheadline)
+        }
+        if batch.isInterrupted {
+            Label("Interrupted before all answers were ready", systemImage: "pause.circle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.orange)
+        }
+        if let error = batch.error {
+            Label(error, systemImage: "exclamationmark.triangle.fill")
+                .font(.subheadline)
+                .foregroundStyle(.red)
+        }
+        if !isLoading, batch.isInterrupted || batch.error != nil {
+            VStack(alignment: .leading, spacing: 6) {
+                Button("Retry", systemImage: "arrow.clockwise") { vm.retry(capture, batch: batch.id) }
+                    .buttonStyle(.borderedProminent)
+                    .disabled(vm.status == .reading)
+                Text(capture.isSample ? "Runs the free test again."
+                     : batch.images.count == 1 ? "Sends this picture again and is charged as a new check."
+                     : "Sends these \(batch.images.count) pictures again and is charged as a new check.")
+                    .font(.footnote)
+                    .foregroundStyle(.secondary)
+            }
+        }
     }
 }
 

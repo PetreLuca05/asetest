@@ -6,46 +6,54 @@ Supabase server asks the **Claude API**, using the converted class PDFs. SwiftUI
 
 ## Tabs
 
-1. **Live** — the pen's live video. Take pictures with a **volume button** or the
+1. **Pen** — the pen's live video. Take pictures with a **volume button** or the
    shutter in the bottom **pill**, which also shows the status. **Send** sends them.
-2. **Debug** — try the app without the pen: take a picture with the phone camera
-   or upload up to 10 from the gallery. Lens buttons and torch, pinch to zoom, tap to
+2. **Phone** — try the app without the pen: take a picture with the phone camera
+   or upload up to 10 from the gallery. Lens buttons, pinch to zoom, tap to
    focus, hold to lock focus/exposure, drag up/down after a tap for brightness.
    Camera Control works too (iOS 18+, iPhone 16 and later).
-3. **History** — every picture and its answers, kept on the phone and **foldered
+3. **Chats** — every picture and its answers, kept on the phone and **foldered
    by day**. Tap any shot to reopen its answer.
 4. **Controls** — reading the answers aloud: question, speed, pause between words,
    volume, play/pause.
-5. **Memory** — which chapter to check against (or all), how long Claude keeps the
-   material ready (5 minutes or 1 hour), and the PDFs on the phone, for reading.
+5. **Memory** — what to check against. **Cloud**: the classes on the server by year and
+   semester, whole or one part, with their PDFs to read. **This iPhone**: the PDFs added
+   on the phone; their text is sent with the pictures and not kept on the server. Also
+   how long Claude keeps the material ready (5 minutes or 1 hour).
 
 The answers open full screen as soon as a picture is sent and fill in as they
 arrive: question, answer, then "95% - confidence" and where it comes from
 (material, general knowledge or web). Tap an answer for its file, page and quote.
 "Verified" means the server found the quote on that page.
 
+**+** on the answers adds more pictures to the same conversation, from the pen, the phone
+camera or the gallery. Only the new pictures are sent, as a check of their own, and their
+answers appear below the earlier ones. Each group of pictures has its own Retry.
+
 Opening the gallery or the phone camera, or the pen sending its first video, already
-loads the selected chapter into Claude's cache, so that wait overlaps with taking the
+loads the selected part of a class into Claude's cache, so that wait overlaps with taking the
 picture. The load is billed even if no picture is sent, and is skipped if the same
-chapter was loaded in the last few minutes. There are at most 15 of these early loads
-a day (`EarlyLoads.dailyLimit`). With "All chapters" selected nothing is loaded early,
-and opening the app alone never loads anything.
+part was loaded in the last few minutes. There are at most 15 of these early loads
+a day (`EarlyLoads.dailyLimit`). Whole classes, parts over 100,000 tokens
+and PDFs on the phone are never loaded early, and opening the app alone never loads anything.
 
 Up to 10 pictures go out together as one check, in order. With several, the Send button
 shows a rough cost. The phone counts the questions first, for free: with more than about
 50 nothing is sent, and the app says how to split them. The server also stops at 60.
 
-Answers are read aloud in Romanian when they are ready (can be turned off). The controls
-answer with short sounds (`Cue.swift`, explained on the Controls tab), never with the
-voice. The words being read fill with colour on screen. **Test** on the Controls tab runs
-the whole flow with a sample sheet and built-in answers: free, and not kept in History.
+Answers are read aloud in Romanian from the first one on, in order, while the others still
+arrive. The **sound button** (on Pen and Phone next to the selected class, and in a chat
+next to Previous) turns the voice on or off, and the choice is kept when the app is closed.
+While it is off, Next and Previous only move the highlight. Closing a chat stops the voice. The only
+other sound is a beep when Volume is changed on the Controls tab (`Cue.swift`). The words being read fill with colour on screen. **Test** on the Controls tab runs
+the whole flow with a sample sheet and built-in answers: free, and not kept in Chats.
 
 The hardware buttons only do this:
 
 | Button | Does |
 |---|---|
-| Volume up or down, on Live and Debug | takes a picture |
-| Camera Control, on Debug | takes a picture |
+| Volume up or down, on Pen and Phone | takes a picture |
+| Camera Control, on Phone | takes a picture |
 | Volume up / down, on the answers and Controls | next / previous question |
 | Action button | next question |
 
@@ -61,7 +69,7 @@ or phone) only mark answers already given; blank questions stay blank.
 
 Leaving the app or locking the phone doesn't stop a check: iOS gives it about half a
 minute to finish. All sound stops when the app is left, and it never sends notifications.
-If the time runs out or the app is closed, History shows the check as
+If the time runs out or the app is closed, Chats shows the check as
 interrupted with a Retry button. Nothing is ever resent automatically, because every
 try is charged. The screen stays on during a check. If the material has to be loaded
 first, the check can take longer than iOS allows in the background (32 s was measured
@@ -106,11 +114,16 @@ paid once. To go back to a single request, without a new app:
 (cd supabase/functions/check && deno test --allow-all)  # fake Claude, free
 python3 tools/server/app_token.py new                # make or rotate the app token
 python3 tools/server/app_token.py phone <device id>  # hand it to the app
-python3 tools/server/upload.py <converted folder>    # add or replace material
+python3 tools/server/library.py <classes> <work folder>         # show what would be uploaded
+python3 tools/server/library.py <classes> <work folder> upload  # add or replace material
 ```
 
-New PDFs: `tools/ingest/render.swift`, then `convert.py` (paid, needs
-`ANTHROPIC_API_KEY` in the environment), add them to `tools/eval/courses.py`, upload.
+`library.py` takes the folders as the university's site names them and works out year,
+semester and class. It needs LibreOffice for Office files. The text comes from
+`tools/ingest/extract.swift` (free, on the Mac). Books and magazines are separate parts,
+used only when chosen. The PDFs go to the private bucket `pdfs`. Formulas and diagrams get
+better with `tools/ingest/render.swift` and `convert.py` (paid, needs `ANTHROPIC_API_KEY`
+in the environment): put the results in `<work folder>/markdown` and upload again.
 `tools/eval/server.py` runs the 30 test questions through the server (paid).
 `tools/eval/speed.py` compares the server's modes on the same sheets (paid).
 
@@ -142,21 +155,21 @@ ASETest/
   ResultView.swift        full-screen answer (fullScreenCover content)
   ControlsView.swift      tab 4: how answers are read, and the bar under the answers
   SpeechPlayer.swift      reads the answers
-  Cue.swift               short sounds for the controls
+  Cue.swift               the beep when Volume is changed
   SampleCheck.swift       the free Test on the Controls tab
   ReadingText.swift       text that fills with colour while it is read
   SpeechButtons.swift     next and previous question by button
   AnswerItem.swift        one question, answer, confidence and source
   ImagePreview.swift      full-screen picture with zoom and panning
   CheckEstimate.swift     counts questions, estimates cost and length
-  MemoryView.swift        tab 5: chapter, cache, class PDFs
-  MemoryStore.swift       stores the PDFs, enforces limits
+  MemoryView.swift        tab 5: cloud classes and their PDFs, or PDFs on the phone
+  MemoryStore.swift       PDFs on the phone and their text
   Capture.swift           Capture + HistoryGroup models, saved history
   MJPEGStream.swift       MJPEG-over-HTTP reader -> UIImage
   MJPEGView.swift         renders the pen feed
   PhoneCamera.swift       iPhone back camera -> UIImage
   PhoneCameraView.swift   phone feed, focus gestures, lens buttons
-  CameraControls.swift    zoom, focus, exposure, torch
+  CameraControls.swift    zoom, focus, exposure
   CaptureViewModel.swift  status machine, capture flow, history
   VolumeButtonCapture.swift  volume buttons and Camera Control clicks
   Background.swift        background time, camera pausing

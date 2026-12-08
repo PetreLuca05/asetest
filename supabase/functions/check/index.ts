@@ -2,10 +2,14 @@
 // turns a photo into a stream of answers. Secrets: ANTHROPIC_API_KEY, APP_TOKEN,
 // and optionally HOURLY_LIMIT (30), ANSWER_MODEL, WEB_TIMEOUT_SECONDS (30), CHECK_MODE.
 //
-//   GET  /check/chapters
-//   POST /check/warm?chapter=&cache=5m|1h
-//   POST /check?chapter=&cache=5m|1h&origin=gallery|camera
-//        body: one photo, or a multipart form with up to 10 of them, in order
+//   GET  /check/courses
+//   GET  /check/files?course=
+//   GET  /check/pdf?course=&file=      a link that works for 10 minutes
+//   POST /check/warm?course=&chapter=&cache=5m|1h
+//   POST /check?course=&chapter=&cache=5m|1h&origin=gallery|camera
+//        no chapter = the whole class, without its optional books
+//        body: one photo, or a multipart form with up to 10 of them as "photo", in order,
+//        and optionally "material": [{file, pages}] from the phone, used instead of a class
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
@@ -15,6 +19,10 @@ import type { Cache, Document, Origin } from "./prompt.ts";
 const env = (name: string) => Deno.env.get(name) ?? "";
 const MAX_UPLOAD = 12_000_000;   // all pictures together
 const MAX_PICTURES = 10;
+const MAX_MATERIAL = 6_000_000;      // bytes of text from the phone
+const MAX_CHARACTERS = 1_800_000;   // what fits in one request to Claude, with room for the answers
+// For requests that don't name a class: tools/eval, and apps from before there were several.
+const FIRST_COURSE = "Tehnica operațiunilor de comerț exterior";
 
 // "split" is what the app gets. CHECK_MODE=old brings back the single request.
 // The others are only for tools/eval/speed.py, with ?mode=
@@ -45,19 +53,40 @@ async function hasToken(req: Request) {
   return a.reduce((different, byte, i) => different | (byte ^ b[i]), 0) === 0;
 }
 
-/** The pictures in the request, or what is wrong with them. */
-async function read(req: Request): Promise<Uint8Array[] | string> {
-  let photos: Uint8Array[];
+/** Material sent by the phone, or null if it isn't what it should be. */
+function material(text: string): Document[] | null {
+  try {
+    const all = JSON.parse(text);
+    const good = Array.isArray(all) && all.length > 0 && all.every((d) =>
+      typeof d?.file === "string" && Array.isArray(d.pages) && d.pages.length > 0 && d.pages.every((p: unknown) => typeof p === "string"));
+    return good ? all.map(({ file, pages }) => ({ file, pages })) : null;
+  } catch {
+    return null;
+  }
+}
+
+/** The pictures in the request and the phone's own material, or what is wrong with them. */
+async function read(req: Request): Promise<{ photos: Uint8Array[]; documents: Document[] | null } | string> {
+  let photos: Uint8Array[], documents: Document[] | null = null;
   if (req.headers.get("content-type")?.startsWith("multipart/form-data")) {
     const form = await req.formData().catch(() => null);
-    const files = [...form?.values() ?? []].filter((v) => v instanceof File);
+    const own = form?.get("material");
+    if (own) {
+      if (own instanceof File && own.size > MAX_MATERIAL) return "The PDFs on the phone have too much text for one check";
+      documents = material(own instanceof File ? await own.text() : own);
+      if (!documents) return "The material from the phone isn't readable";
+      if (documents.reduce((sum, d) => sum + d.pages.reduce((n, p) => n + p.length, 0), 0) > MAX_CHARACTERS) {
+        return "The PDFs on the phone have too much text for one check";
+      }
+    }
+    const files = [...form?.getAll("photo") ?? []].filter((v) => v instanceof File);
     if (files.length > MAX_PICTURES) return `Send at most ${MAX_PICTURES} pictures`;
     photos = await Promise.all(files.map(async (f) => new Uint8Array(await f.arrayBuffer())));
   } else {
     photos = [new Uint8Array(await req.arrayBuffer())];
   }
   const isPhoto = (p: Uint8Array) => (p[0] === 0xff && p[1] === 0xd8) || (p[0] === 0x89 && p[1] === 0x50);
-  return photos.length && photos.every(isPhoto) ? photos : "Send JPEG or PNG photos";
+  return photos.length && photos.every(isPhoto) ? { photos, documents } : "Send JPEG or PNG photos";
 }
 
 Deno.serve(async (req) => {
@@ -68,35 +97,60 @@ Deno.serve(async (req) => {
     const db = database();
 
     if (req.method === "GET" && path === "/chapters") {
-      const { data, error } = await db.from("chapters").select("chapter, files, pages").order("chapter");
+      const { data, error } = await db.from("courses").select("chapter, files, pages").eq("course", FIRST_COURSE).order("chapter");
       if (error) throw error;
       return json(200, data);
     }
+    if (req.method === "GET" && path === "/courses") {
+      const { data, error } = await db.from("courses").select("year, semester, course, chapter, optional, files, pages, characters")
+        .order("year", { ascending: false }).order("semester", { ascending: false }).order("course").order("optional").order("chapter");
+      if (error) throw error;
+      return json(200, data);
+    }
+    if (req.method === "GET" && path === "/files") {
+      const { data, error } = await db.from("files").select("chapter, optional, file, pages, pdf_bytes")
+        .eq("course", url.searchParams.get("course") ?? "").order("optional").order("chapter").order("file");
+      if (error) throw error;
+      return json(200, data);
+    }
+    if (req.method === "GET" && path === "/pdf") {
+      const { data, error } = await db.from("files").select("sha256, pdf_bytes")
+        .eq("course", url.searchParams.get("course") ?? "").eq("file", url.searchParams.get("file") ?? "").maybeSingle();
+      if (error) throw error;
+      if (!data?.pdf_bytes) return fail(404, "This PDF isn't on the server");
+      const link = await db.storage.from("pdfs").createSignedUrl(`${data.sha256}.pdf`, 600);
+      if (link.error) throw link.error;
+      return json(200, { url: link.data.signedUrl });
+    }
     if (req.method !== "POST" || (path !== "" && path !== "/warm")) return fail(404, "Not found");
 
+    const course = url.searchParams.get("course") || FIRST_COURSE;
     const chapter = url.searchParams.get("chapter") ?? "";
     const cache = url.searchParams.get("cache") ?? "5m";
     const origin = url.searchParams.get("origin") ?? "";
     if (cache !== "5m" && cache !== "1h") return fail(400, "cache must be 5m or 1h");
     if (path === "" && origin !== "gallery" && origin !== "camera") return fail(400, "origin must be gallery or camera");
 
-    let photos: Uint8Array[] = [];
+    let photos: Uint8Array[] = [], own: Document[] | null = null;
     if (path === "") {
-      if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD) return fail(413, "The pictures are too big");
+      if (Number(req.headers.get("content-length") ?? 0) > MAX_UPLOAD + MAX_MATERIAL) return fail(413, "The pictures are too big");
       const upload = await read(req);
       if (typeof upload === "string") return fail(400, upload);
-      photos = upload;
+      photos = upload.photos;
+      own = upload.documents;
       if (photos.reduce((sum, p) => sum + p.length, 0) > MAX_UPLOAD) return fail(413, "The pictures are too big");
     }
     if (!env("ANTHROPIC_API_KEY")) return fail(503, "ANTHROPIC_API_KEY isn't set on the server");
 
     // Always the same order, so the cached prompt stays byte-identical.
-    let query = db.from("documents").select("file, pages").order("file");
-    if (chapter) query = query.eq("chapter", chapter);
-    const { data, error } = await query;
-    if (error) throw error;
-    const documents = data as Document[];
-    if (!documents.length) return fail(404, chapter ? `No material in the chapter "${chapter}"` : "No material on the server yet");
+    const stored = async () => {
+      const query = db.from("documents").select("file, pages").eq("course", course).order("file");
+      const { data, error } = await (chapter ? query.eq("chapter", chapter) : query.eq("optional", false));
+      if (error) throw error;
+      return data as Document[];
+    };
+    const documents = own ?? await stored();
+    if (!documents.length) return fail(404, `No material for ${[course, chapter].filter(Boolean).join(", ")}`);
 
     const limit = parseInt(env("HOURLY_LIMIT")) || 30;
     const room = await db.rpc("take_request", { p_kind: path ? "warm" : "check", p_limit: limit });

@@ -1,7 +1,7 @@
 import AVFoundation
 import Combine
 
-/// Zoom, focus, exposure and torch for the phone camera. Separate from
+/// Zoom, focus and exposure for the phone camera. Separate from
 /// PhoneCamera so the controls don't redraw with every video frame.
 /// Use on the main thread. Published device values come from KVO, so they also
 /// follow changes made with the hardware Camera Control.
@@ -16,8 +16,6 @@ final class CameraControls: ObservableObject {
     @Published private(set) var lenses: [Lens] = []
     @Published private(set) var zoom: CGFloat = 1            // videoZoomFactor
     @Published private(set) var exposureBias: Float = 0
-    @Published private(set) var hasTorch = false
-    @Published private(set) var isTorchOn = false
     /// Where the user tapped, 0...1 in the portrait picture. nil = automatic.
     @Published private(set) var focusPoint: CGPoint?
     @Published private(set) var focusID = UUID()             // new for every tap
@@ -43,7 +41,6 @@ final class CameraControls: ObservableObject {
     func attach(_ device: AVCaptureDevice) {
         self.device = device
         multiplier = Self.displayMultiplier(for: device)
-        hasTorch = device.hasTorch
 
         // Real lenses, plus the 2x crop the Camera app also offers.
         let factors = [device.minAvailableVideoZoomFactor]
@@ -63,10 +60,6 @@ final class CameraControls: ObservableObject {
             device.observe(\.exposureTargetBias, options: [.initial, .new]) { [weak self] d, _ in
                 let value = d.exposureTargetBias
                 DispatchQueue.main.async { self?.exposureBias = value }
-            },
-            device.observe(\.isTorchActive, options: [.initial, .new]) { [weak self] d, _ in
-                let value = d.isTorchActive
-                DispatchQueue.main.async { self?.isTorchOn = value }
             },
         ]
         // Like the Camera app: go back to automatic when the scene changes.
@@ -138,15 +131,6 @@ final class CameraControls: ObservableObject {
         if d.isExposurePointOfInterestSupported { d.exposurePointOfInterest = point }
         if d.isExposureModeSupported(.continuousAutoExposure) { d.exposureMode = .continuousAutoExposure }
         d.setExposureTargetBias(0)
-    }
-
-    // MARK: Torch
-
-    func toggleTorch() {
-        configure { d in
-            let mode: AVCaptureDevice.TorchMode = d.isTorchActive ? .off : .on
-            if d.isTorchAvailable, d.isTorchModeSupported(mode) { d.torchMode = mode }
-        }
     }
 
     private func configure(_ change: (AVCaptureDevice) -> Void) {

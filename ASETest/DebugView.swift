@@ -4,8 +4,10 @@ import PhotosUI
 /// Try the app without the pen: use the phone camera or a photo from the gallery.
 struct DebugView: View {
     @ObservedObject var vm: CaptureViewModel
+    var user = CaptureViewModel.CameraUser.tab
     @State private var picked: [PhotosPickerItem] = []
     @State private var showsGallery = false
+    @State private var showsMemory = false
 
     var body: some View {
         ZStack(alignment: .bottom) {
@@ -21,7 +23,6 @@ struct DebugView: View {
                 }
                 PhoneCameraControls(controls: vm.phoneCamera.controls)
                 PendingPictures(vm: vm)
-                SelectedChapter()
                 HStack(spacing: 12) {
                     Button {
                         vm.prepareMaterial()
@@ -48,8 +49,9 @@ struct DebugView: View {
             .padding(.horizontal)
             .padding(.bottom, 16)
         }
+        .overlay(alignment: .top) { CameraTopBar(vm: vm, user: user, showsMemory: $showsMemory).padding(.horizontal).padding(.top, 8) }
         .background(Color.black)
-        .overlay(CaptureButtons(take: vm.takePhone))
+        .overlay { if !showsMemory { CaptureButtons(take: vm.takePhone) } }
         .photosPicker(isPresented: $showsGallery, selection: $picked, maxSelectionCount: ServerClient.maxPictures,
                       selectionBehavior: .ordered, matching: .images)
         // With several allowed, this changes once: when the gallery is closed with Add.
@@ -59,7 +61,8 @@ struct DebugView: View {
             Task { await vm.upload(items) }
         }
         .onAppear { vm.prepareMaterial() }
-        // Off under the answers.
-        .whileOnScreen(isCovered: vm.presentedCapture != nil, start: vm.startPhone, stop: vm.stopPhone)
+        // The tab's camera is off under the answers.
+        .whileOnScreen(isCovered: user == .tab && vm.presentedCapture != nil,
+                       start: { vm.startPhone(for: user) }, stop: { vm.stopPhone(for: user) })
     }
 }

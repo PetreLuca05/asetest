@@ -2,7 +2,7 @@ import AVFoundation
 import UIKit
 
 /// Reads the answers of one check aloud, in Romanian. A paragraph is one question.
-/// The voice only reads. Controls, from the screen or from a button, answer with a Cue.
+/// The voice only reads. Controls are silent, except Volume, which plays a Cue.
 @MainActor
 final class SpeechPlayer: NSObject, ObservableObject {
     static let shared = SpeechPlayer()
@@ -73,7 +73,7 @@ final class SpeechPlayer: NSObject, ObservableObject {
     }
 
     static let speeds = 1...13, pauses = 0...13, volumes = 1...10
-    static let autoplayKey = "speech autoplay"
+    private static let isOnKey = "speech autoplay"   // its first name, so the choice is kept
     static let answersOnlyKey = "speech answers only"
 
     @Published private(set) var paragraphs: [Paragraph] = []
@@ -81,6 +81,8 @@ final class SpeechPlayer: NSObject, ObservableObject {
     @Published private(set) var isPlaying = false {
         didSet { KeepAwake.set("speech", isPlaying) }
     }
+    /// The sound button. Off: nothing is read, and Next and Previous only move the highlight.
+    @Published private(set) var isOn: Bool { didSet { defaults.set(isOn, forKey: Self.isOnKey) } }
     @Published private(set) var speed: Int { didSet { defaults.set(speed, forKey: "speech speed 13") } }
     /// For writing along: 0 reads normally, 1 to 13 wait after every word.
     @Published private(set) var wordPause: Int { didSet { defaults.set(wordPause, forKey: "speech word pause") } }
@@ -90,6 +92,12 @@ final class SpeechPlayer: NSObject, ObservableObject {
     let hasVoice = AVSpeechSynthesisVoice(language: "ro-RO") != nil
 
     private(set) var captureID: UUID?
+    /// More answers are on their way.
+    private var isGrowing = false
+    /// Past the last answer that is here, until the next one arrives.
+    private var isAwaiting = false
+    /// Something of this check was read, so Next means the one after it.
+    private var hasStarted = false
     private let defaults = UserDefaults.standard
     private let synthesizer = AVSpeechSynthesizer()
     private var current: AVSpeechUtterance?
@@ -103,6 +111,7 @@ final class SpeechPlayer: NSObject, ObservableObject {
     private override init() {
         // There used to be 10 speeds. The 3 new ones are slower, so the old ones moved up.
         speed = defaults.object(forKey: "speech speed 13") as? Int ?? (defaults.object(forKey: "speech speed") as? Int ?? 5) + 3
+        isOn = defaults.object(forKey: Self.isOnKey) as? Bool ?? true
         wordPause = defaults.integer(forKey: "speech word pause")
         volume = defaults.object(forKey: "speech volume") as? Int ?? 6
         super.init()
@@ -114,21 +123,26 @@ final class SpeechPlayer: NSObject, ObservableObject {
         center.addObserver(self, selector: #selector(routeChanged), name: AVAudioSession.routeChangeNotification, object: nil)
     }
 
-    /// The system volume for a level. Never 0 or 1: at an end stop iOS doesn't report presses.
-    var systemVolume: Float { 0.1 + Float(volume - 1) * 0.8 / 9 }
+    /// The system volume for a level, in iOS's own steps of 1/16. Never near 0 or 1: at an
+    /// end stop iOS doesn't report presses.
+    var systemVolume: Float { (2 + Float(volume - 1) * 12 / 9).rounded() / 16 }
 
     // MARK: What to read
 
     func load(_ capture: Capture) {
-        let new = capture.items.filter(\.isComplete).enumerated().map { Self.paragraph($1, at: $0) }
-        guard captureID != capture.id || new != paragraphs else { return }
-        if captureID != capture.id || index >= new.count {
+        let new = capture.readable.enumerated().map { Self.paragraph($1, at: $0) }
+        let isSame = captureID == capture.id
+        guard !isSame || new != paragraphs || isGrowing != capture.isLoading else { return }
+        isGrowing = capture.isLoading
+        if !isSame || index >= max(new.count, 1) || (new.isEmpty && !paragraphs.isEmpty) {
             silence()
             index = 0
             offset = 0
+            hasStarted = false
         }
         captureID = capture.id
         paragraphs = new
+        if isAwaiting, isPlaying { readNext() }
     }
 
     static func paragraph(_ item: AnswerItem, at position: Int) -> Paragraph {
@@ -201,42 +215,77 @@ final class SpeechPlayer: NSObject, ObservableObject {
 
     func toggle() { isPlaying ? pause() : play() }
 
+    /// `reads`: also start with the current question, if there is one.
+    func setOn(_ on: Bool, reads: Bool = false) {
+        guard on != isOn else { return }
+        isOn = on
+        if !on { silence() }
+        if on, reads, !paragraphs.isEmpty { play() }
+    }
+
     func play() {
-        guard !paragraphs.isEmpty else { return Cue.error.play() }
+        guard !paragraphs.isEmpty else { return }
+        isOn = true
         isPlaying = true
-        Cue.play.play()
-        speakParagraph()
+        if isAwaiting { readNext() } else { speakParagraph() }
     }
 
     func pause() {
         isPlaying = false
         stop()
-        Cue.pause.play()
     }
 
-    /// Reads from the first question, right after the sound for finished answers.
-    func start() {
-        index = 0
+    /// Where the answers to these pictures start, if any can be read yet.
+    func firstIndex(inBatch batch: Int) -> Int? {
+        paragraphs.firstIndex { Capture.batch(of: $0.itemID) == batch }
+    }
+
+    /// Reads from this question on.
+    func start(at first: Int) {
+        guard paragraphs.indices.contains(first) else { return }
+        index = first
         offset = 0
-        isPlaying = !paragraphs.isEmpty
-        progress.start(paragraphs.first?.itemID)
-        speak(after: 0.6)
+        isAwaiting = false
+        isPlaying = true
+        hasStarted = true
+        progress.start(paragraphs[first].itemID)
+        speak(after: 0.25)   // a voice that was just stopped can swallow the next text
     }
 
     /// Next or previous question, for the buttons and the answers screen. There is no Play
-    /// there, so it also starts reading.
-    func step(_ direction: Int) {
-        guard !paragraphs.isEmpty else { return Cue.error.play() }
-        let isNew = !isPlaying && progress.itemID == nil
-        guard isNew || paragraphs.indices.contains(index + direction) else { return Cue.limit.play() }
-        isPlaying = true
-        go(to: isNew ? index : index + direction)
+    /// there, so it also starts reading, unless the sound is off.
+    func step(_ direction: Int) { move(direction, reads: true) }
+
+    private func move(_ direction: Int, reads: Bool) {
+        guard !paragraphs.isEmpty else { return }
+        var new = index + direction
+        if reads, !hasStarted {
+            new = index
+        } else if isAwaiting {
+            new = direction > 0 ? index + 1 : index
+        } else if reads, !isPlaying {
+            new = max(new, 0)   // Previous on the first question reads it again
+        }
+        if new == paragraphs.count, isGrowing, !isAwaiting, isOn || !reads {
+            // Not here yet. It is read when it arrives.
+            stop()
+            isAwaiting = true
+            if reads { isPlaying = true }
+            progress.start(nil)
+            return
+        }
+        guard paragraphs.indices.contains(new) else { return }
+        if reads {
+            hasStarted = true
+            isPlaying = isOn
+        }
+        go(to: new)
     }
 
     /// The plus and minus buttons on the Controls tab.
     func change(_ setting: Setting, by step: Int) {
         switch setting {
-        case .question: go(to: index + step)
+        case .question: move(step, reads: false)
         case .speed:    setSpeed(speed + step)
         case .pause:    setPause(wordPause + step)
         case .volume:   setVolume(volume + step)
@@ -244,14 +293,15 @@ final class SpeechPlayer: NSObject, ObservableObject {
         }
     }
 
-    func go(to new: Int) {
-        guard !paragraphs.isEmpty else { return Cue.error.play() }
-        guard paragraphs.indices.contains(new) else { return Cue.limit.play() }
-        (new >= index ? Cue.more : .less).play()
+    private func go(to new: Int) {
+        stop()
+        isAwaiting = false
         index = new
         offset = 0
         progress.start(paragraphs[index].itemID)
-        if isPlaying { speakParagraph() }
+        // After a moment, so that several quick presses only read the last question, and
+        // because a voice that was just stopped can swallow the next text.
+        if isPlaying { speak(after: 0.25) }
     }
 
     func setSpeed(_ new: Int) {
@@ -263,15 +313,14 @@ final class SpeechPlayer: NSObject, ObservableObject {
     }
 
     func setVolume(_ new: Int) {
+        // Lets the new level be heard.
+        let cue: Cue = !Self.volumes.contains(new) ? .limit : new > volume ? .more : .less
+        cue.play()
         _ = change(&volume, to: new, in: Self.volumes)
     }
 
     private func change(_ value: inout Int, to new: Int, in levels: ClosedRange<Int>) -> Bool {
-        guard levels.contains(new) else {
-            Cue.limit.play()
-            return false
-        }
-        (new > value ? Cue.more : .less).play()
+        guard levels.contains(new) else { return false }
         value = new
         return true
     }
@@ -287,6 +336,7 @@ final class SpeechPlayer: NSObject, ObservableObject {
     /// Stops reading and forgets the highlight.
     func silence() {
         isPlaying = false
+        isAwaiting = false
         progress.start(nil)
         stop()
     }
@@ -323,6 +373,7 @@ final class SpeechPlayer: NSObject, ObservableObject {
         AudioSession.activate()
         waiting?.cancel()
         next = nil
+        hasStarted = true
         let utterance = AVSpeechUtterance(string: string)
         utterance.voice = AVSpeechSynthesisVoice(language: "ro-RO")
         utterance.rate = Self.rate(speed)
@@ -344,10 +395,9 @@ final class SpeechPlayer: NSObject, ObservableObject {
             index += 1
             offset = 0
         } else {
-            isPlaying = false
             offset = 0
-            progress.start(nil)
-            return Cue.pause.play()
+            isAwaiting = true
+            return readNext()
         }
         // Any control can cancel the wait, so they react at once.
         if wait > 0 { speak(after: wait) } else { speakParagraph() }
@@ -358,6 +408,22 @@ final class SpeechPlayer: NSObject, ObservableObject {
         silence()
         Cue.stopAll()
         AudioSession.deactivate()
+    }
+
+    /// Goes on with the answer it was waiting for, or ends if none is coming.
+    private func readNext() {
+        if index + 1 < paragraphs.count {
+            isAwaiting = false
+            index += 1
+            offset = 0
+            progress.start(paragraphs[index].itemID)
+            speakParagraph()
+        } else {
+            progress.start(nil)
+            guard !isGrowing else { return }
+            isAwaiting = false
+            isPlaying = false
+        }
     }
 
     @objc nonisolated private func interrupted(_ note: Notification) {

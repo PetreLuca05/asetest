@@ -10,9 +10,9 @@ struct HistoryView: View {
             Group {
                 if vm.history.isEmpty {
                     ContentUnavailableView(
-                        "No captures yet",
-                        systemImage: "clock",
-                        description: Text("Captured pictures show up here, grouped by day.")
+                        "No chats yet",
+                        systemImage: "bubble.left.and.bubble.right",
+                        description: Text("Pictures you send and their answers show up here, grouped by day.")
                     )
                 } else {
                     List {
@@ -33,7 +33,7 @@ struct HistoryView: View {
                     }
                 }
             }
-            .navigationTitle("History")
+            .navigationTitle("Chats")
         }
     }
 }

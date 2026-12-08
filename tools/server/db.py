@@ -16,6 +16,19 @@ def key():
         _key = next(k["api_key"] for k in json.loads(r.stdout) if k["type"] == "secret")
     return _key
 
+def put_pdf(name, path):
+    """Into the private bucket. False if the file is too big for it."""
+    request = urllib.request.Request(f"{URL}/storage/v1/object/pdfs/{name}", open(path, "rb").read(),
+                                     {"apikey": key(), "authorization": f"Bearer {key()}", "content-type": "application/pdf", "x-upsert": "true"}, method="POST")
+    try:
+        urllib.request.urlopen(request, timeout=300).read()
+        return True
+    except urllib.error.HTTPError as e:
+        message = e.read().decode()
+        if e.code == 413 or "exceeded the maximum" in message:
+            return False
+        raise SystemExit(f"{name}: {e.code} {message}")
+
 def call(method, path, body=None, prefer=None):
     headers = {"apikey": key(), "content-type": "application/json"}
     if prefer:
