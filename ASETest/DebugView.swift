@@ -20,9 +20,10 @@ struct DebugView: View {
                         .background(.red.opacity(0.75), in: RoundedRectangle(cornerRadius: 12))
                 }
                 PhoneCameraControls(controls: vm.phoneCamera.controls)
+                SelectedChapter()
                 HStack(spacing: 12) {
                     Button {
-                        vm.prepareUpload()
+                        vm.prepareMaterial()
                         showsGallery = true
                     } label: {
                         Image(systemName: "photo.on.rectangle")
@@ -55,6 +56,7 @@ struct DebugView: View {
             pickedPhoto = nil   // so the same photo can be picked again
             Task { await vm.upload(item) }
         }
+        .onAppear { vm.prepareMaterial() }
         .whileOnScreen(start: vm.startPhone, stop: vm.stopPhone)
     }
 }

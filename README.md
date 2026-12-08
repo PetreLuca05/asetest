@@ -22,8 +22,12 @@ arrive: question, answer, then "95% - confidence" and where it comes from
 (material, general knowledge or web). Tap an answer for its file, page and quote.
 "Verified" means the server found the quote on that page.
 
-Opening the gallery already loads the material into Claude's cache, so the wait
-overlaps with picking a photo. That load is billed even if no photo is picked.
+Opening the gallery or the phone camera, or the pen sending its first video, already
+loads the selected chapter into Claude's cache, so that wait overlaps with taking the
+picture. The load is billed even if no picture is sent, and is skipped if the same
+chapter was loaded in the last few minutes. There are at most 15 of these early loads
+a day (`EarlyLoads.dailyLimit`). With "All chapters" selected nothing is loaded early,
+and opening the app alone never loads anything.
 
 Gallery uploads are practice tests: every question gets answered, and questions the
 material doesn't cover go to general knowledge or web search. Camera pictures (pen
@@ -33,7 +37,9 @@ Leaving the app or locking the phone doesn't stop a check: iOS gives it about ha
 minute to finish, and a notification says "Check finished" or "Check failed", without
 answers. If the time runs out or the app is closed, History shows the check as
 interrupted with a Retry button. Nothing is ever resent automatically, because every
-try is charged. The cameras stop in the background and reconnect on return.
+try is charged. The screen stays on during a check. If the material has to be loaded
+first, the check can take longer than iOS allows in the background (32 s was measured
+for all chapters), so the answer screen says to keep the app open. The cameras stop in the background and reconnect on return.
 
 ## How it works in real life
 
@@ -60,7 +66,13 @@ the server calls go out over cellular automatically. Keep **Wi-Fi Assist** on
 
 `supabase/functions/check` on the Supabase project `asetest`. It holds the Claude key
 and the material. Secrets: `ANTHROPIC_API_KEY`, `APP_TOKEN`, and optionally
-`HOURLY_LIMIT` (30), `ANSWER_MODEL`, `WEB_TIMEOUT_SECONDS` (30).
+`HOURLY_LIMIT` (30), `ANSWER_MODEL`, `WEB_TIMEOUT_SECONDS` (30), `CHECK_MODE`.
+
+A check is split between three requests to Claude, each answering every third question.
+The first one loads the material and the others start once it is loaded, so loading is
+paid once. To go back to a single request, without a new app:
+`supabase secrets set CHECK_MODE=old --remote=nltuajbkxxyinepzotwi`
+(and `supabase secrets unset CHECK_MODE --remote=nltuajbkxxyinepzotwi` to undo it).
 
 ```bash
 (cd supabase/functions/check && deno test --allow-all)  # fake Claude, free
@@ -72,6 +84,7 @@ python3 tools/server/upload.py <converted folder>    # add or replace material
 New PDFs: `tools/ingest/render.swift`, then `convert.py` (paid, needs
 `ANTHROPIC_API_KEY` in the environment), add them to `tools/eval/courses.py`, upload.
 `tools/eval/server.py` runs the 30 test questions through the server (paid).
+`tools/eval/speed.py` compares the server's modes on the same sheets (paid).
 
 ## Getting the pen's stream URL
 

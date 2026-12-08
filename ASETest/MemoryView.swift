@@ -37,7 +37,7 @@ struct MemoryView: View {
                     if let serverError {
                         Text(serverError).foregroundStyle(.red)
                     } else if !chapters.isEmpty {
-                        Text("\(files) documents, \(pages) pages on the server. One chapter is cheaper than all of them. 1 hour costs more on the first check, and pays off when checks are more than 5 minutes apart.")
+                        Text("\(files) documents, \(pages) pages on the server. One chapter is cheaper than all of them. 1 hour costs more on the first check, and pays off when checks are more than 5 minutes apart.\n\nA single chapter is loaded early, when you open the camera or gallery: \(EarlyLoads.today) of \(EarlyLoads.dailyLimit) early loads used today. All chapters load only when you send a picture.")
                     }
                 }
                 Section {

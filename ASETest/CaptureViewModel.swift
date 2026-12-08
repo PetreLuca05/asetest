@@ -118,6 +118,8 @@ final class CaptureViewModel: ObservableObject {
     private func send(_ shot: Capture, save: (HistoryStore) throws -> Void) {
         status = .reading
         shot.begin()
+        // The phone must not lock itself in the middle of a check.
+        UIApplication.shared.isIdleTimerDisabled = true
         var saveError: String?
         do { try save(store) } catch { saveError = error.localizedDescription }
 
@@ -129,6 +131,7 @@ final class CaptureViewModel: ObservableObject {
         func end(error: String? = nil, isInterrupted: Bool = false) {
             guard !isOver else { return }
             isOver = true
+            UIApplication.shared.isIdleTimerDisabled = false
             shot.finish(error: error, isInterrupted: isInterrupted)
             if saveError == nil {
                 do { try store.update(shot) } catch { saveError = error.localizedDescription }
@@ -153,9 +156,11 @@ final class CaptureViewModel: ObservableObject {
             request?.cancel()
         }
         Notifier.shared.askPermission()
+        let settings = CheckSettings.current
         request = Task {
+            shot.isCold = await CacheWarmer.shared.isCold(settings)
             do {
-                try await ServerClient.check(shot.image, origin: shot.origin, settings: .current) { item in
+                try await ServerClient.check(shot.image, origin: shot.origin, settings: settings) { item in
                     guard !isOver else { return }
                     shot.update(item)
                     // Keeps what is ready even if the app gets closed. end() reports errors.
@@ -168,8 +173,10 @@ final class CaptureViewModel: ObservableObject {
         }
     }
 
-    /// Gets the material into Claude's cache while the student is still picking a photo.
-    func prepareUpload() {
+    /// Gets the selected chapter into Claude's cache while a photo is being picked or
+    /// taken. Does nothing for "All chapters" or after the daily limit, and is never
+    /// called just because the app opened: it costs money.
+    func prepareMaterial() {
         guard status != .reading else { return }
         Task { await CacheWarmer.shared.warm(.current) }
     }

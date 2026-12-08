@@ -13,6 +13,8 @@ final class Capture: ObservableObject, Identifiable {
     @Published var error: String?
     /// The app was closed, or ran out of background time, before the answers were finished.
     @Published var isInterrupted = false
+    /// The material isn't in Claude's cache, so this check takes longer than iOS allows in the background.
+    @Published var isCold = false
     /// Answers from an earlier try, shown until the new ones arrive.
     private var hasOldItems = false
 
@@ -26,6 +28,7 @@ final class Capture: ObservableObject, Identifiable {
     func begin() {
         isLoading = true
         isInterrupted = false
+        isCold = false
         error = nil
         hasOldItems = !items.isEmpty
     }

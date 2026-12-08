@@ -79,6 +79,14 @@ export function words(s: string): string[] {
     ?.map((w) => w.replace(/\s+/g, "")) ?? [];
 }
 
+/** Supabase allows 2 s of CPU per request, so each page is only worked out once. */
+const prepared = new WeakMap<string[], string[]>();
+function pageWords(pages: string[], i: number): string {
+  let done = prepared.get(pages);
+  if (!done) prepared.set(pages, done = []);
+  return done[i] ??= ` ${words(pages[i]).join(" ")} `;
+}
+
 /** Shorter quotes (in characters, without spaces) could be on a page by chance. */
 const MIN_QUOTE = 15;
 
@@ -87,8 +95,10 @@ function findPage(source: Named, pages: string[]): number {
   const quote = words(source.quote);
   if (quote.join("").length < MIN_QUOTE) return 0;
   const wanted = ` ${quote.join(" ")} `;
-  return pages.flatMap((text, i) => ` ${words(text).join(" ")} `.includes(wanted) ? [i + 1] : [])
-    .sort((a, b) => Math.abs(a - source.page) - Math.abs(b - source.page))[0] ?? 0;
+  // Outwards from the named page, so it usually ends after a page or two.
+  return pages.map((_, i) => i + 1)
+    .sort((a, b) => Math.abs(a - source.page) - Math.abs(b - source.page))
+    .find((page) => pageWords(pages, page - 1).includes(wanted)) ?? 0;
 }
 
 /**

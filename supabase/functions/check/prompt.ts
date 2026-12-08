@@ -5,8 +5,6 @@
 export type Document = { file: string; pages: string[] };
 export type Origin = "gallery" | "camera";
 export type Cache = "5m" | "1h";
-/** Page markers at the start only, or at both ends. "both" is being tested. */
-export type Labels = "start" | "both";
 
 const LINES = `Q: the question with its number, as written on the sheet, without the options
 A: the answer and nothing else. For multiple choice, the option letter and its text. When several options can be selected, every right one, each on its own line.
@@ -43,10 +41,21 @@ const MARKING = `The A line is one of:
 ✗ and the student's answer, then → and the right answer, if it is wrong or incomplete
 Necompletat, if the student left it blank. Then leave out the C and S lines and don't supply the answer: this is feedback on the student's own work.`;
 
-export function request(origin: Origin): string {
-  return origin === "gallery"
+const LETTERS = `Start every answer to a multiple-choice question with its option letter from the sheet, like "b. text". When several options are right, start each line with its letter.
+`;
+const MATERIAL_FIRST = "Before you write OUTSIDE, look for the question's subject in all the documents: definitions, lists, tables and examples count when they settle it by clear implication. Write OUTSIDE only if none of them does.";
+
+/** One of several requests that share a test: which questions are its own. */
+export function share(part: number, parts: number): string {
+  const numbers = Array.from({ length: 20 }, (_, i) => part + 1 + i * parts).join(", ");
+  return `The test is shared between ${parts} helpers. Use the printed question numbers; a question without a visible number has the number that fits its place. Write only the questions numbered ${numbers} and so on, and skip all the others completely. If the picture has none of these, write only NONE.`;
+}
+
+export function request(origin: Origin, strict = false, part = 0, parts = 1): string {
+  const task = origin === "gallery"
     ? "Answer this practice test."
     : `Mark the student's own work on this test. ${MARKING}\nUse OUTSIDE only for questions the student did answer.`;
+  return [task, strict && (origin === "gallery" ? LETTERS : "") + MATERIAL_FIRST, parts > 1 && share(part, parts)].filter(Boolean).join("\n\n");
 }
 
 export function fallbackRequest(origin: Origin, question: string): string {
@@ -56,7 +65,7 @@ export function fallbackRequest(origin: Origin, question: string): string {
 }
 
 /** The documents as Claude gets them: one block per page, cached after the last one. */
-export function documentBlocks(documents: Document[], cache: Cache, labels: Labels = "start") {
+export function documentBlocks(documents: Document[], cache: Cache) {
   return documents.map((d, i) => ({
     type: "document" as const,
     title: title(d.file),
@@ -64,7 +73,7 @@ export function documentBlocks(documents: Document[], cache: Cache, labels: Labe
       type: "content" as const,
       content: d.pages.map((text, p) => ({
         type: "text" as const,
-        text: `[pagina ${p + 1}]\n${text}` + (labels === "both" ? `\n[sfârșit pagina ${p + 1}]\n` : ""),
+        text: `[pagina ${p + 1}]\n${text}`,
       })),
     },
     ...(i === documents.length - 1 ? { cache_control: { type: "ephemeral" as const, ttl: cache } } : {}),

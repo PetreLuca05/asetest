@@ -117,17 +117,21 @@ enum ServerClient {
     }
 }
 
-/// Loads the material into Claude's cache while a photo is being picked, unless it
-/// is still there from the last check.
+/// Loads the material into Claude's cache while a photo is being picked or taken,
+/// unless it is still there from a moment ago. Loading is what costs the most.
 actor CacheWarmer {
     static let shared = CacheWarmer()
 
-    private var warmSettings: CheckSettings?
-    private var warmUntil = Date.distantPast
     private var warming: Task<Void, Never>?
+    // Kept between launches, so reopening the app doesn't load again.
+    private let defaults = UserDefaults.standard
 
+    /// Only for a single chapter: loading all of them costs several times more, so
+    /// that waits for a real picture.
     func warm(_ settings: CheckSettings) {
-        guard warming == nil, settings != warmSettings || Date() > warmUntil else { return }
+        guard !settings.chapter.isEmpty, warming == nil, !isWarm(settings),
+              EarlyLoads.today < EarlyLoads.dailyLimit else { return }
+        EarlyLoads.add()   // before sending: a load that fails on the way back is still billed
         warming = Task {
             // If this fails, the real check reports the problem.
             if (try? await ServerClient.warm(settings)) != nil { markUsed(settings) }
@@ -137,9 +141,43 @@ actor CacheWarmer {
 
     func wait() async { await warming?.value }
 
+    /// Whether the next check has to load the material first.
+    func isCold(_ settings: CheckSettings) async -> Bool {
+        await wait()
+        return !isWarm(settings)
+    }
+
     func markUsed(_ settings: CheckSettings) {
-        warmSettings = settings
-        warmUntil = Date().addingTimeInterval(settings.cache == "1h" ? 59 * 60 : 4 * 60)   // a minute's margin
+        let minutes: Double = settings.cache == "1h" ? 59 : 4   // a minute's margin
+        defaults.set(Date().addingTimeInterval(minutes * 60), forKey: key(settings))
+    }
+
+    private func isWarm(_ settings: CheckSettings) -> Bool {
+        (defaults.object(forKey: key(settings)) as? Date).map { $0 > Date() } ?? false
+    }
+
+    private func key(_ settings: CheckSettings) -> String {
+        "warm until|\(settings.cache)|\(settings.chapter)"
+    }
+}
+
+/// Counts the loads made before there is a picture, so a pen that keeps reconnecting
+/// can't run up the cost. Checks themselves are not affected.
+enum EarlyLoads {
+    static let dailyLimit = 15
+    private static let dayKey = "early loads day"
+    private static let countKey = "early loads count"
+
+    static var today: Int {
+        let defaults = UserDefaults.standard
+        guard let day = defaults.object(forKey: dayKey) as? Date, Calendar.current.isDateInToday(day) else { return 0 }
+        return defaults.integer(forKey: countKey)
+    }
+
+    static func add() {
+        let count = today + 1
+        UserDefaults.standard.set(Date(), forKey: dayKey)
+        UserDefaults.standard.set(count, forKey: countKey)
     }
 }
 

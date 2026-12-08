@@ -27,6 +27,7 @@ struct LiveView: View {
                         .allowsHitTesting(false)
                         .transition(.move(edge: .bottom).combined(with: .opacity))
                 }
+                SelectedChapter()
                 pill
             }
             .padding(.horizontal)
@@ -41,6 +42,8 @@ struct LiveView: View {
             try? await Task.sleep(for: .seconds(2))
             if !Task.isCancelled { toast = nil }
         }
+        // The app opens on this tab, so wait until the pen is really there.
+        .onReceive(vm.stream.$isConnected.removeDuplicates()) { if $0 { vm.prepareMaterial() } }
         .whileOnScreen(start: vm.startPen, stop: vm.stopPen)
     }
 
@@ -96,5 +99,28 @@ struct LiveView: View {
         toast = vm.status == .reading
             ? Toast(text: "Picture captured", icon: "checkmark.circle.fill")
             : Toast(text: vm.errorText ?? "Nothing captured", icon: "exclamationmark.triangle.fill")
+    }
+}
+
+/// What the next check uses, and whether it is loaded before there is a picture.
+struct SelectedChapter: View {
+    @AppStorage(CheckSettings.chapterKey) private var chapter = ""
+
+    var body: some View {
+        VStack(spacing: 2) {
+            Label(chapter.isEmpty ? "All chapters" : chapter, systemImage: "books.vertical")
+                .font(.footnote.weight(.semibold))
+                .lineLimit(1)
+            if chapter.isEmpty {
+                Text("Loads when you send a picture")
+                    .font(.caption2)
+                    .foregroundStyle(.white.opacity(0.7))
+            }
+        }
+        .foregroundStyle(.white)
+        .padding(.horizontal, 14)
+        .padding(.vertical, 7)
+        .background(.ultraThinMaterial, in: Capsule())
+        .allowsHitTesting(false)
     }
 }

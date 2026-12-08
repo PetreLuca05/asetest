@@ -25,6 +25,13 @@ struct ResultView: View {
                     .accessibilityLabel("Show picture full screen")
                     .frame(maxWidth: .infinity)
 
+                    if capture.isLoading, capture.isCold {
+                        Label("Keep the app open. The material has to be loaded first, so this check can take over 30 seconds, and iOS may stop it if you leave.",
+                              systemImage: "hourglass")
+                            .font(.subheadline)
+                            .foregroundStyle(.orange)
+                    }
+
                     ForEach(capture.items) { item in
                         AnswerRow(item: item)
                     }

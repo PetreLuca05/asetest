@@ -16,3 +16,6 @@ supabase/.env*
 
 # Python
 __pycache__/
+
+# Test pictures with personal details
+tools/eval/private/

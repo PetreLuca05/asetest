@@ -1,0 +1,175 @@
+[
+ {
+  "n": 1,
+  "question": "Durata operațiunilor de logistică –transit time- include:",
+  "options": [
+   "Timpul total necesar pentru tranzitul mărfurilor de la locul de expediție la locul de destinație",
+   "Timpul total necesar pentru tranzitul mărfurilor de la fabrică în portul de încărcare",
+   "Timpul total necesar pentru tranzitul mărfurilor de la fabrică în portul de descărcare",
+   "Timpul total necesar pentru tranzitul mărfurilor de la locul de expediție la locul de tranzit",
+   "Timpul total necesar pentru tranzitul mărfurilor de la fabrică în portul de tranzit"
+  ],
+  "answer": null
+ },
+ {
+  "n": 2,
+  "question": "Condiția de livrare stipulată într-un contract de vânzare internațională, în cazul în care exportatorul român predă marfa unui armator, pe chei, la Constanta , iar importatorul străin organizează și plătește transportul și asigurarea este:",
+  "options": [
+   "FAS Constanța",
+   "DAP Constanța",
+   "DDP Constanta",
+   "EXW Constanta",
+   "CIP Constanța"
+  ],
+  "answer": null
+ },
+ {
+  "n": 3,
+  "question": "Un camion cu mărfuri din Serbia traversează România spre Republica Moldova, fără să descarce. Taxele vamale nu se plătesc pentru că marfa se află în regim de:",
+  "options": [
+   "admitere temporară",
+   "antrepozit vamal",
+   "tranzit",
+   "export"
+  ],
+  "answer": null
+ },
+ {
+  "n": 4,
+  "question": "Plasarea mărfurilor sub un regim vamal special are ca rezultate:",
+  "options": [
+   "suspendarea plății taxelor vamale",
+   "oferă firmei posibilitatea adaptării în timp real la constrângerile ce apar la nivelul producției și logisticii",
+   "plata taxelor vamale",
+   "plata taxelor parafiscale"
+  ],
+  "answer": null
+ },
+ {
+  "n": 5,
+  "question": "Sunt regimuri vamale speciale:",
+  "options": [
+   "tranzitul vamal unional",
+   "punerea mărfurilor în liberă circulație",
+   "perfecționarea activă",
+   "punerea mărfurilor în consmum",
+   "antrepozitarea vamală",
+   "exportul"
+  ],
+  "answer": null
+ },
+ {
+  "n": 6,
+  "question": "Valoarea în vamă la import reprezintă baza de calcul pentru:",
+  "options": [
+   "taxele vamale",
+   "cassa sconto",
+   "informațiile tariare obligatorii",
+   "remiză"
+  ],
+  "answer": null
+ },
+ {
+  "n": 7,
+  "question": "Durata operațiunilor de logistică (transit time) este determinată de :",
+  "options": [
+   "durata transportului;",
+   "durata de așteptare (la încărcare, transbordare, descărcare etc.)",
+   "durata formalităților vamale"
+  ],
+  "answer": null
+ },
+ {
+  "n": 8,
+  "question": "Reprezintă elemente ale soluției logistice:",
+  "options": [
+   "expediționarul de grupaj",
+   "conosamentul",
+   "tehnica de realizare a transportului",
+   "modalitatea de transport",
+   "costul total al operațiunilor de logistică",
+   "expeditorul"
+  ],
+  "answer": null
+ },
+ {
+  "n": 9,
+  "question": "O firmă importă cafea din Brazilia și o depozitează fără să plătească taxele vamale până găsește cumpărători în UE. Regimul folosit este:",
+  "options": [
+   "antrepozitul vamal",
+   "perfecționarea pasivă",
+   "admiterea temporară",
+   "tranzitul unional extern"
+  ],
+  "answer": null
+ },
+ {
+  "n": 10,
+  "question": "Riscurile legate de transportul mărfurilor în traficul international sunt in sarcina vânzătorului în cazul condițiilor de livrare:",
+  "options": [
+   "FAS",
+   "DAT",
+   "CIF",
+   "DDP",
+   "FOB",
+   "DAP"
+  ],
+  "answer": null
+ },
+ {
+  "n": 11,
+  "question": "Este un document de expediție utilizat în cazul unui transport maritim:",
+  "options": [
+   "avizul de navlosire",
+   "lista de colisaj",
+   "conosamentul",
+   "factura"
+  ],
+  "answer": null
+ },
+ {
+  "n": 12,
+  "question": "În scopul obținerii unei reduceri importante de preț, contractați, la import, o cantitate mare de mărfuri. Vămuirea mărfurilor urmează să se facă în etape, pe parcursul a șase luni. Ce regim vamal solicitați:",
+  "options": [
+   "Perfecționare pasivă",
+   "TIR",
+   "Tranzit unional extern",
+   "Perfecționare activă",
+   "Antrepozitare vamală"
+  ],
+  "answer": null
+ },
+ {
+  "n": 13,
+  "question": "Care dintre următoarele NU este un regim special, conform Codului Vamal al Uniunii?",
+  "options": [
+   "tranzitul",
+   "exportul",
+   "perfecționarea activă",
+   "antrepozitul vamal"
+  ],
+  "answer": null
+ },
+ {
+  "n": 14,
+  "question": "Sunt elemente ce definesc statutul vamal al marfurilor:",
+  "options": [
+   "valoarea in vama",
+   "regimul vamal",
+   "TARIC",
+   "originea marfurilor"
+  ],
+  "answer": null
+ },
+ {
+  "n": 15,
+  "question": "Ceteris paribus, o creștere a cotei taxei vamale face antrepozitul vamal mai atractiv pentru un importator care nu știe când își va vinde marfa, deoarece:",
+  "options": [
+   "în antrepozit taxa vamală se reduce la jumătate",
+   "plata unei sume mai mari este amânată până la punerea în liberă circulație",
+   "în antrepozit marfa devine automat unională",
+   "mărfurile din antrepozit nu mai pot fi exportate"
+  ],
+  "answer": null
+ }
+]

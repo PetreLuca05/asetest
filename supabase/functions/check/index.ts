@@ -1,6 +1,6 @@
 // The app's only server. It holds the Claude key and the course material, and
 // turns a photo into a stream of answers. Secrets: ANTHROPIC_API_KEY, APP_TOKEN,
-// and optionally HOURLY_LIMIT (30), ANSWER_MODEL, WEB_TIMEOUT_SECONDS (30).
+// and optionally HOURLY_LIMIT (30), ANSWER_MODEL, WEB_TIMEOUT_SECONDS (30), CHECK_MODE.
 //
 //   GET  /check/chapters
 //   POST /check/warm?chapter=&cache=5m|1h
@@ -8,11 +8,20 @@
 import Anthropic from "@anthropic-ai/sdk";
 import { createClient } from "@supabase/supabase-js";
 import { encodeBase64 } from "jsr:@std/encoding@1/base64";
-import { answer, warm } from "./answer.ts";
+import { answer, type Settings, warm } from "./answer.ts";
 import type { Cache, Document, Origin } from "./prompt.ts";
 
 const env = (name: string) => Deno.env.get(name) ?? "";
 const MAX_PHOTO = 7_000_000;
+
+// "split" is what the app gets. CHECK_MODE=old brings back the single request.
+// The others are only for tools/eval/speed.py, with ?mode=
+const MODES: Record<string, Pick<Settings, "effort" | "strict" | "parts">> = {
+  split: { effort: "medium", strict: true, parts: 3 },
+  old: { effort: "medium", strict: false, parts: 1 },
+  five: { effort: "medium", strict: true, parts: 5 },
+  low: { effort: "low", strict: true, parts: 3 },
+};
 
 function database() {
   const secret = JSON.parse(env("SUPABASE_SECRET_KEYS") || "{}").default ?? env("SUPABASE_SERVICE_ROLE_KEY");
@@ -79,8 +88,11 @@ Deno.serve(async (req) => {
     if (!room.data) return fail(429, `Limit reached: ${limit} an hour. Try again later.`);
 
     const client = new Anthropic({ apiKey: env("ANTHROPIC_API_KEY"), timeout: 140_000 });
+    const model = env("ANSWER_MODEL") || "claude-sonnet-5-5";
     const settings = {
-      model: env("ANSWER_MODEL") || "claude-sonnet-5-5",
+      ...MODES[url.searchParams.get("mode") ?? (env("CHECK_MODE") || "split")] ?? MODES.split,
+      model,
+      fallbackModel: model,
       webTimeoutMs: (parseFloat(env("WEB_TIMEOUT_SECONDS")) || 30) * 1000,
     };
     if (path === "/warm") return json(200, await warm(client, settings, documents, cache as Cache));
@@ -98,7 +110,6 @@ Deno.serve(async (req) => {
           await answer(client, settings, {
             image: encodeBase64(photo), mediaType: photo[0] === 0xff ? "image/jpeg" : "image/png",
             origin: origin as Origin, cache: cache as Cache, documents,
-            labels: url.searchParams.get("labels") === "both" ? "both" : "start",   // only for the label test
           }, (event) => write(`data: ${JSON.stringify(event)}\n\n`), gone.signal);
         } catch (e) {
           console.error(e);

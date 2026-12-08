@@ -2,7 +2,7 @@
 import { assert, assertEquals } from "jsr:@std/assert@1";
 import { answer, type Item } from "./answer.ts";
 import { check, parse } from "./parse.ts";
-import { documentBlocks } from "./prompt.ts";
+import { documentBlocks, request } from "./prompt.ts";
 
 const documents = [
   { file: "CURSUL 12.pdf", pages: ["Titlurile trebuie neapărat să fi fost **acceptate** în prealabil\nde importator."] },
@@ -79,7 +79,6 @@ Deno.test("half-written text never shows markers, OUTSIDE or half a number", () 
 Deno.test("the cached part is byte-identical", () => {
   assertEquals(JSON.stringify(documentBlocks(documents, "5m")), JSON.stringify(documentBlocks(structuredClone(documents), "5m")));
   assertEquals(documentBlocks(documents, "5m")[1].source.content[0].text, "[pagina 1]\nx");
-  assertEquals(documentBlocks(documents, "5m", "both")[1].source.content[0].text, "[pagina 1]\nx\n[sfârșit pagina 1]\n");
 });
 
 // deno-lint-ignore no-explicit-any
@@ -100,7 +99,7 @@ const reply = (text: string, extra: unknown[] = []) => ({ content: [...extra, { 
 
 async function run(client: any, webTimeoutMs = 1000, origin: "gallery" | "camera" = "gallery") {
   const events: any[] = [];
-  await answer(client, { model: "claude-sonnet-5-5", webTimeoutMs }, { image: "", mediaType: "image/jpeg", origin, cache: "5m", documents },
+  await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: false, parts: 1, webTimeoutMs }, { image: "", mediaType: "image/jpeg", origin, cache: "5m", documents },
     (e) => events.push(e), new AbortController().signal);
   const final = new Map<number, Item>(events.filter((e) => e.type === "item").map((e) => [e.id, e]));
   return { events, items: [...final.values()].sort((a, b) => a.id - b.id) };
@@ -149,4 +148,68 @@ Deno.test("web links start with the page Claude cited", async () => {
     usage: {},
   })));
   assertEquals([items[1].label, items[1].answer, items[1].source.links?.map((l) => l.title)], ["web", "d. 27%", ["4", "1", "2"]]);
+});
+
+Deno.test("the old request is unchanged, and camera photos keep their own format", () => {
+  assertEquals(request("gallery"), "Answer this practice test.");
+  assert(request("gallery", true, 1, 3).includes("numbered 2, 5, 8, 11,"));
+  assert(request("gallery", true).includes("option letter"));
+  assert(!request("camera", true).includes("option letter"));
+  assert(request("camera", true, 0, 3).includes("Necompletat"));
+});
+
+Deno.test("split answers get the printed number as ID, so the app sorts them", async () => {
+  const sheets = ["Q: 18. X?\nA: a. 18\n\nQ: 21. X?\nA: a. 21\n", "Q: 16. X?\nA: a. 16\n\nQ: 16. Y?\nA: a. again\n", "Q: fără număr\nA: a. 3\n"];
+  let n = 0;
+  // deno-lint-ignore no-explicit-any
+  const client = { messages: { create: () => Promise.resolve(fakeStream(sheets[n++])) } } as any;
+  // deno-lint-ignore no-explicit-any
+  const events: any[] = [];
+  await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: true, webTimeoutMs: 50, parts: 3 },
+    { image: "", mediaType: "image/jpeg", origin: "gallery", cache: "5m", documents }, (e) => events.push(e), new AbortController().signal);
+  const final = new Map(events.filter((e) => e.type === "item").map((e) => [e.id, e.answer]));
+  assertEquals([...final].sort((a, b) => a[0] - b[0]), [[3, "a. 3"], [16, "a. 16"], [18, "a. 18"], [21, "a. 21"], [1016, "a. again"]]);
+});
+
+async function* fakeStream(text: string) {
+  yield { type: "message_start", message: { usage: {} } };
+  for (const c of text) yield { type: "content_block_delta", delta: { type: "text_delta", text: c } };
+  yield { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: {} };
+}
+
+Deno.test("a split check loads the material once, then starts the other parts", async () => {
+  const split = (fails: boolean) => {
+    let running = 0, ready = false;
+    const log: boolean[] = [];
+    // deno-lint-ignore no-explicit-any
+    const client = { messages: { create: () => {
+      log.push(ready);
+      const n = ++running;
+      if (fails) return Promise.reject(new Error("529"));
+      return Promise.resolve((async function* () {
+        await new Promise((r) => setTimeout(r, 30));
+        ready = true;
+        yield { type: "message_start", message: { usage: { cache_read_input_tokens: 1000 } } };
+        yield { type: "content_block_delta", delta: { type: "text_delta", text: n === 3 ? "NONE" : `Q: ${n}. X?\nA: a. ${n}\nC: 90\n` } };
+        yield { type: "message_delta", delta: { stop_reason: "end_turn" }, usage: { output_tokens: 5 } };
+      })());
+    } } } as any;
+    return { client, log };
+  };
+  // deno-lint-ignore no-explicit-any
+  const go = async (client: any) => {
+    // deno-lint-ignore no-explicit-any
+    const events: any[] = [];
+    await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: true, webTimeoutMs: 50, parts: 3 },
+      { image: "", mediaType: "image/jpeg", origin: "gallery", cache: "5m", documents }, (e) => events.push(e), new AbortController().signal);
+    return events;
+  };
+  const good = split(false), events = await go(good.client);
+  assertEquals(good.log, [false, true, true]);
+  assertEquals([...new Set(events.filter((e) => e.type === "item").map((e) => e.id))].sort(), [1, 2]);
+  assert(!events.some((e) => e.type === "error"));
+  assertEquals(events.at(-1).cache_read, 3000);
+  const bad = split(true), failed = await go(bad.client);
+  assertEquals(bad.log.length, 1);
+  assert(failed.some((e) => e.type === "error"));
 });
