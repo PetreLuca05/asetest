@@ -33,8 +33,10 @@ struct ResultView: View {
                     }
                     .defaultScrollAnchor(capture.images.count == 1 ? .center : .leading)
 
-                    if capture.isLoading, capture.isCold {
-                        Label("Keep the app open. The material has to be loaded first, so this check can take over 30 seconds, and iOS may stop it if you leave.",
+                    if capture.isLoading, capture.isCold || capture.isLong {
+                        Label(capture.isCold
+                              ? "Keep the app open. The material has to be loaded first, so this check can take over 30 seconds, and iOS may stop it if you leave."
+                              : "Keep the app open. This is a long check, and iOS may stop it if you leave.",
                               systemImage: "hourglass")
                             .font(.subheadline)
                             .foregroundStyle(.orange)

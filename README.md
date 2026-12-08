@@ -30,7 +30,9 @@ chapter was loaded in the last few minutes. There are at most 15 of these early 
 a day (`EarlyLoads.dailyLimit`). With "All chapters" selected nothing is loaded early,
 and opening the app alone never loads anything.
 
-Up to 10 pictures go out together as one check, in order.
+Up to 10 pictures go out together as one check, in order. With several, the Send button
+shows a rough cost. The phone counts the questions first, for free: with more than about
+50 nothing is sent, and the app says how to split them. The server also stops at 60.
 
 Answers are read aloud in Romanian when they are ready (can be turned off). Every change
 is also said aloud. While an answer or the Controls tab is open:
@@ -58,7 +60,8 @@ answers. If the time runs out or the app is closed, History shows the check as
 interrupted with a Retry button. Nothing is ever resent automatically, because every
 try is charged. The screen stays on during a check. If the material has to be loaded
 first, the check can take longer than iOS allows in the background (32 s was measured
-for all chapters), so the answer screen says to keep the app open. The cameras stop in the background and reconnect on return.
+for all chapters), so the answer screen says to keep the app open. It
+says the same for several pictures, or about 15 questions or more. The cameras stop in the background and reconnect on return.
 
 ## How it works in real life
 
@@ -136,6 +139,7 @@ ASETest/
   SpeechButtons.swift     Action button, volume buttons, Camera Control
   AnswerItem.swift        one question, answer, confidence and source
   ImagePreview.swift      full-screen picture with zoom and panning
+  CheckEstimate.swift     counts questions, estimates cost and length
   MemoryView.swift        tab 5: chapter, cache, class PDFs
   MemoryStore.swift       stores the PDFs, enforces limits
   Capture.swift           Capture + HistoryGroup models, saved history

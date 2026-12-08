@@ -9,6 +9,8 @@ final class Capture: ObservableObject, Identifiable {
     let images: [UIImage]
     let date: Date
     let origin: PhotoOrigin
+    /// The phone's count of the questions, if it was already started before sending.
+    var counting: Task<Int, Never>?
     @Published var items: [AnswerItem] = []
     @Published var isLoading = true
     @Published var error: String?
@@ -16,6 +18,8 @@ final class Capture: ObservableObject, Identifiable {
     @Published var isInterrupted = false
     /// The material isn't in Claude's cache, so this check takes longer than iOS allows in the background.
     @Published var isCold = false
+    /// Probably takes longer than iOS allows in the background, for other reasons.
+    @Published var isLong = false
     /// Answers from an earlier try, shown until the new ones arrive.
     private var hasOldItems = false
 
@@ -30,6 +34,7 @@ final class Capture: ObservableObject, Identifiable {
         isLoading = true
         isInterrupted = false
         isCold = false
+        isLong = images.count > 1
         error = nil
         hasOldItems = !items.isEmpty
     }

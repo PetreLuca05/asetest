@@ -15,6 +15,9 @@ struct CheckSettings: Equatable, Sendable {
     var chapter: String   // empty = all chapters
     var cache: String     // "5m" or "1h"
 
+    /// Roughly. Single chapters have 30,000 to 65,000.
+    var materialTokens: Int { chapter.isEmpty ? 330_000 : 50_000 }
+
     static var current: CheckSettings {
         let defaults = UserDefaults.standard
         return CheckSettings(chapter: defaults.string(forKey: chapterKey) ?? "",
@@ -42,6 +45,9 @@ enum ServerClient {
     /// In one check, like on the server.
     static let maxPictures = 10
     private static let maxUpload = 11_500_000
+
+    /// Many pictures are sent smaller, so the upload stays quick.
+    static func edge(for count: Int) -> CGFloat { count > 3 ? 2000 : maxImageEdge }
 
     static func chapters() async throws -> [Chapter] {
         let (data, response) = try await URLSession.shared.data(for: request("chapters", method: "GET"))
@@ -100,9 +106,9 @@ enum ServerClient {
         await CacheWarmer.shared.markUsed(settings)
     }
 
-    /// Many pictures are sent smaller, so the upload stays quick and under the server's limit.
+    /// Smaller still if the server's limit needs it.
     private static func encode(_ images: [UIImage]) throws -> [Data] {
-        for (edge, quality) in [(images.count > 3 ? 2000 : maxImageEdge, 0.8), (1800, 0.6), (1500, 0.5)] {
+        for (edge, quality) in [(edge(for: images.count), 0.8), (1800, 0.6), (1500, 0.5)] {
             let photos = images.compactMap { $0.downscaled(maxEdge: edge).jpegData(compressionQuality: quality) }
             guard photos.count == images.count else { throw ServerError(message: "Could not encode a picture") }
             if photos.reduce(0, { $0 + $1.count }) <= maxUpload { return photos }
@@ -148,7 +154,7 @@ actor CacheWarmer {
     /// Only for a single chapter: loading all of them costs several times more, so
     /// that waits for a real picture.
     func warm(_ settings: CheckSettings) {
-        guard !settings.chapter.isEmpty, warming == nil, !isWarm(settings),
+        guard !settings.chapter.isEmpty, warming == nil, !Self.isWarm(settings),
               EarlyLoads.today < EarlyLoads.dailyLimit else { return }
         EarlyLoads.add()   // before sending: a load that fails on the way back is still billed
         warming = Task {
@@ -163,19 +169,19 @@ actor CacheWarmer {
     /// Whether the next check has to load the material first.
     func isCold(_ settings: CheckSettings) async -> Bool {
         await wait()
-        return !isWarm(settings)
+        return !Self.isWarm(settings)
     }
 
     func markUsed(_ settings: CheckSettings) {
         let minutes: Double = settings.cache == "1h" ? 59 : 4   // a minute's margin
-        defaults.set(Date().addingTimeInterval(minutes * 60), forKey: key(settings))
+        defaults.set(Date().addingTimeInterval(minutes * 60), forKey: Self.key(settings))
     }
 
-    private func isWarm(_ settings: CheckSettings) -> Bool {
-        (defaults.object(forKey: key(settings)) as? Date).map { $0 > Date() } ?? false
+    static func isWarm(_ settings: CheckSettings) -> Bool {
+        (UserDefaults.standard.object(forKey: key(settings)) as? Date).map { $0 > Date() } ?? false
     }
 
-    private func key(_ settings: CheckSettings) -> String {
+    private static func key(_ settings: CheckSettings) -> String {
         "warm until|\(settings.cache)|\(settings.chapter)"
     }
 }

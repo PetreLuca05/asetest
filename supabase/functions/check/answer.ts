@@ -1,5 +1,5 @@
 import type Anthropic from "@anthropic-ai/sdk";
-import { type Cache, type Document, documentBlocks, FALLBACK, fallbackRequest, type Origin, request, SYSTEM } from "./prompt.ts";
+import { type Cache, type Document, documentBlocks, FALLBACK, fallbackRequest, type Origin, request, SYSTEM, TOO_MANY } from "./prompt.ts";
 import { check, parse, type Parsed } from "./parse.ts";
 
 export type Effort = "low" | "medium";
@@ -77,7 +77,9 @@ export async function warm(client: Anthropic, settings: Settings, documents: Doc
  * Answers from the material, in one stream or split into `parts`. Each question the
  * material doesn't cover gets its own request right away, so it never holds up the others.
  */
-export async function answer(client: Anthropic, settings: Settings, job: Job, emit: Emit, signal: AbortSignal) {
+export async function answer(client: Anthropic, settings: Settings, job: Job, emit: Emit, gone: AbortSignal) {
+  const tooMany = new AbortController();
+  const signal = AbortSignal.any([gone, tooMany.signal]);
   const meter = new Meter(job.cache);
   const parts = settings.parts;
   const sent = new Map<number, string>();
@@ -116,6 +118,8 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
   /** One stream. `started` runs when Claude starts replying: the material is then in the cache. */
   const stream = async (part: number, started: () => void) => {
     let text = "", stop: string | null = null, problem: string | null = null;
+    // deno-lint-ignore no-explicit-any
+    let usage: any = null;
     const update = (complete: boolean) =>
       parse(text, complete).forEach((item, i) => {
         // Until the answer starts, the question's number could still be half-written.
@@ -145,8 +149,6 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
             { type: "text", text: request(job.origin, settings.strict, part, parts, job.pictures.length) }],
         }],
       }, { signal });
-      // deno-lint-ignore no-explicit-any
-      let usage: any = {};
       for await (const event of events) {
         if (event.type === "message_start") {
           usage = { ...event.message.usage };
@@ -158,14 +160,20 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
         }
         if (event.type === "content_block_delta" && event.delta.type === "text_delta") {
           text += event.delta.text;
+          if (part === 0 && text.trimStart().startsWith(TOO_MANY)) {
+            tooMany.abort();
+            break;
+          }
           update(false);
         }
       }
-      meter.add(settings.model, usage);
     } catch (e) {
-      if (signal.aborted) return null;
+      if (gone.aborted) return null;
       problem = e instanceof Error ? e.message : String(e);
     }
+    // Also when it was cut off: what was read is billed.
+    if (usage) meter.add(settings.model, usage);
+    if (tooMany.signal.aborted) return null;
     const whole = !problem && stop === "end_turn";
     // A cut-off last line could be half a number or half an answer, so drop it.
     if (!whole) text = text.slice(0, text.lastIndexOf("\n") + 1);
@@ -186,10 +194,11 @@ export async function answer(client: Anthropic, settings: Settings, job: Job, em
     first,
     ...Array.from({ length: parts - 1 }, async (_, i) => await loaded ? stream(i + 1, () => {}) : null),
   ]);
-  if (signal.aborted) return;
+  if (gone.aborted) return;
   await Promise.all(fallbacks.values());
 
   let problem = results.find((r) => r?.problem)?.problem ?? null;
+  if (tooMany.signal.aborted) problem = "These pictures have more than 60 questions. Split them into two checks";
   if (!problem && !results.some((r) => r?.found)) {
     problem = (parts === 1 && results[0]?.text.trim()) || "No questions found in this picture";
   }

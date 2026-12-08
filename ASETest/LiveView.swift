@@ -31,7 +31,7 @@ struct LiveView: View {
             VStack(alignment: .leading, spacing: 2) {
                 Text(vm.status.label)
                     .font(.subheadline.weight(.semibold))
-                    .lineLimit(2)
+                    .lineLimit(5)
                 Label("Volume down: picture. Volume up: send", systemImage: "speaker.wave.2.fill")
                     .font(.caption)
                     .foregroundStyle(.secondary)
@@ -94,9 +94,9 @@ struct PendingPictures: View {
             HStack(spacing: 12) {
                 ScrollView(.horizontal, showsIndicators: false) {
                     HStack(spacing: 8) {
-                        ForEach(Array(vm.pending.enumerated()), id: \.offset) { index, picture in
+                        ForEach(Array(vm.pending.enumerated()), id: \.element.id) { index, picture in
                             Button { vm.removePending(at: index) } label: {
-                                Image(uiImage: picture)
+                                Image(uiImage: picture.image)
                                     .resizable()
                                     .scaledToFill()
                                     .frame(width: 46, height: 60)
@@ -113,8 +113,14 @@ struct PendingPictures: View {
                     }
                 }
                 Button(action: vm.sendPending) {
-                    Label("Send \(vm.pending.count)", systemImage: "paperplane.fill")
-                        .font(.subheadline.weight(.semibold))
+                    VStack(spacing: 1) {
+                        Label("Send \(vm.pending.count)", systemImage: "paperplane.fill")
+                            .font(.subheadline.weight(.semibold))
+                        // Rises when the material is no longer loaded, so it is kept up to date.
+                        TimelineView(.periodic(from: .now, by: 10)) { _ in
+                            if let cost = vm.pendingCost { Text(cost).font(.caption2).monospacedDigit() }
+                        }
+                    }
                         .padding(.horizontal, 14)
                         .frame(minHeight: 44)
                         .background(.white, in: Capsule())

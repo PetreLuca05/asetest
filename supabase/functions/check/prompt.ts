@@ -51,11 +51,16 @@ export function share(part: number, parts: number): string {
   return `The test is shared between ${parts} helpers. Use the printed question numbers; a question without a visible number has the number that fits its place. Write only the questions numbered ${numbers} and so on, and skip all the others completely. If the picture has none of these, write only NONE.`;
 }
 
+/** The app already counts and stops at about 50. This is for when it counted too few. */
+export const TOO_MANY = "TOO MANY";
+
 export function request(origin: Origin, strict = false, part = 0, parts = 1, pictures = 1): string {
   const task = origin === "gallery"
     ? "Answer this practice test."
     : `Mark the student's own work on this test. ${MARKING}\nUse OUTSIDE only for questions the student did answer.`;
-  const several = pictures > 1 && `The test is on ${pictures} pictures, in order. Treat them as one test. If a question continues on the next picture or is on two pictures, write it once.`;
+  const several = pictures > 1 && `The test is on ${pictures} pictures, in order. Treat them as one test. If a question continues on the next picture or is on two pictures, write it once.`
+    // Only the first part decides, so the parts can't disagree.
+    + (part === 0 ? ` If the pictures have more than 60 questions in total, write only ${TOO_MANY} and nothing else.` : "");
   return [task, several, strict && (origin === "gallery" ? LETTERS : "") + MATERIAL_FIRST, parts > 1 && share(part, parts)].filter(Boolean).join("\n\n");
 }
 

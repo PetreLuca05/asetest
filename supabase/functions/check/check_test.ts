@@ -225,3 +225,31 @@ Deno.test("several pictures go into one request, in order", async () => {
   assert(content.at(-1).text.includes("on 2 pictures"));
   assert(!request("gallery", true, 0, 3, 1).includes("pictures, in order"));
 });
+
+Deno.test("too many questions stops all parts with one clear message", async () => {
+  let n = 0;
+  // deno-lint-ignore no-explicit-any
+  const client = { messages: { create: (_: any, options: any) => {
+    const part = n++;
+    return Promise.resolve((async function* () {
+      yield { type: "message_start", message: { usage: { cache_read_input_tokens: 1000 } } };
+      if (part === 0) {
+        await new Promise((r) => setTimeout(r, 20));
+        for (const text of ["TOO", " MANY"]) yield { type: "content_block_delta", delta: { type: "text_delta", text } };
+        return;
+      }
+      await new Promise((_, no) => options.signal.addEventListener("abort", () => no(new Error("aborted"))));
+    })());
+  // deno-lint-ignore no-explicit-any
+  } } } as any;
+  // deno-lint-ignore no-explicit-any
+  const events: any[] = [];
+  await answer(client, { model: "claude-sonnet-5-5", fallbackModel: "claude-sonnet-5-5", effort: "medium", strict: true, webTimeoutMs: 50, parts: 3 },
+    { pictures: ["1", "2"].map((data) => ({ data, mediaType: "image/jpeg" as const })), origin: "gallery", cache: "5m", documents },
+    (e) => events.push(e), new AbortController().signal);
+  assertEquals(events.map((e) => e.type), ["error", "done"]);
+  assert(events[0].message.includes("two checks"));
+  assertEquals(events[1].cache_read, 3000);   // all three are billed
+  assert(request("gallery", true, 0, 3, 2).includes("TOO MANY"));
+  assert(!request("gallery", true, 1, 3, 2).includes("TOO MANY") && !request("gallery", true, 0, 3, 1).includes("TOO MANY"));
+});
